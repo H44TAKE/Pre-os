@@ -145,6 +145,18 @@ class Portal(unittest.TestCase):
         self.assertEqual(rel["sumiram"], ["Sumido"])
         self.assertEqual(rel["total"], 3)
 
+    def test_posto_ignorado_nao_entra_no_site_nem_vira_novo_nem_sumido(self):
+        anterior = {"regioes": [{"sigla": "BA-N", "nome": "Bahia Norte", "postos": [
+            {"nome": "Maracanã II", "rodovia": "r", "cidade": "c", "s500": 6.0, "s10": None, "bandeira": "BR"}]}]}
+        linhas = [{"POSTO": "POSTO MARACANA II", "UF": "BA", "OLEO_DIESEL_COMUM": "R$ 6,59"}]
+        snap, rel = pp.converter(linhas, anterior, {}, frozenset({pp.normalizar("Maracanã II")}))
+        self.assertEqual((snap["regioes"], rel["total"], rel["novos"], rel["sumiram"]), ([], 0, [], []))
+
+    def test_sem_lista_de_ignorados_o_posto_continua_a_ser_tratado_como_novo(self):
+        linhas = [{"POSTO": "POSTO MARACANA II", "UF": "BA", "OLEO_DIESEL_COMUM": "R$ 6,59"}]
+        _, rel = pp.converter(linhas, {"regioes": []}, {})
+        self.assertEqual(len(rel["novos"]), 1)
+
     def test_ignora_duplicado_e_linha_sem_nome(self):
         extras = [{"POSTO": "POSTO ALAGOAS 101", "UF": "AL"}, {"POSTO": "", "UF": "AL"}]
         snap, rel = pp.converter(self.api(extras=extras), self.ANTERIOR, {})

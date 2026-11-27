@@ -26,6 +26,7 @@ from comum import DADOS, RAIZ, gravar_json, ler_json, limpar, numero, sem_acento
 URL_PADRAO = "https://gestaoabastecimento.redehg.com.br"
 ARQ_ENV = RAIZ / "scripts" / ".env"
 ARQ_META = RAIZ / "scripts" / "postos_meta.json"
+ARQ_IGNORADOS = RAIZ / "scripts" / "postos_ignorados.json"  # postos que o portal lista mas que não são nossos
 
 ROMANOS = {"I": "1", "II": "2", "III": "3", "IV": "4", "V": "5", "VI": "6"}
 BANDEIRAS = ["BR", "IPIRANGA", "SHELL", "REDE HG", "TOTAL", "RIO BRANCO"]
@@ -55,7 +56,7 @@ def titulo(nome: str) -> str:
 
 # ---------------------------------------------------------------- conversão (sem rede)
 
-def converter(linhas: list[dict], anterior: dict, meta: dict) -> tuple[dict, dict]:
+def converter(linhas: list[dict], anterior: dict, meta: dict, ignorados: frozenset = frozenset()) -> tuple[dict, dict]:
     """Converte a resposta do portal no formato do site.
 
     Postos que já existiam mantêm região, nome, rodovia, cidade e bandeira do snapshot anterior (o
@@ -73,6 +74,9 @@ def converter(linhas: list[dict], anterior: dict, meta: dict) -> tuple[dict, dic
     novos, vistos = [], set()
     for d in linhas:
         k = normalizar(d.get("POSTO", ""))
+        if k in ignorados:
+            vistos.add(k)  # não é posto nosso: fica fora do site e não conta como "sumiu"
+            continue
         if not k or k in vistos:
             continue
         vistos.add(k)
@@ -261,7 +265,8 @@ def main() -> None:
     ultimo = ler_json(DADOS / "precos" / f"{ultimos[-1]}.json") if ultimos else {"regioes": []}
     meta = ler_json(ARQ_META) if ARQ_META.exists() else {}
 
-    snapshot, relatorio = converter(linhas, anterior, meta)
+    ignorados = frozenset(normalizar(n) for n in ler_json(ARQ_IGNORADOS)) if ARQ_IGNORADOS.exists() else frozenset()
+    snapshot, relatorio = converter(linhas, anterior, meta, ignorados)
     if anterior_total and relatorio["total"] < anterior_total * 0.5:
         sys.exit(f"Resposta suspeita: só {relatorio['total']} postos (antes: {anterior_total}). Nada foi gravado.")
     snapshot["atualizadoEm"] = args.data
