@@ -4,8 +4,10 @@ import { PrecosPage } from "./pages/PrecosPage";
 import { HistoricoPage } from "./pages/HistoricoPage";
 import { CompararPage } from "./pages/CompararPage";
 import { TemaProvider } from "./lib/tema";
+import { useRecarregarComVersaoNova } from "./lib/versao";
 
 export function App() {
+  useRecarregarComVersaoNova();
   return (
     <TemaProvider>
       <Routes>
