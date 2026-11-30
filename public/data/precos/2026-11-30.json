@@ -77,7 +77,7 @@
      "s10": 6.64,
      "bandeira": "BR",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10Data": "2026-11-27"
     },
     {
      "nome": "Euclides Da Cunha 116",
@@ -92,30 +92,30 @@
      "rodovia": "BR 101 / KM 179",
      "cidade": "São Gonçalo dos Campos",
      "s500": 8.78,
-     "s10": 6.35,
+     "s10": 6.27,
      "bandeira": "IPIRANGA",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Grande Vale",
      "rodovia": "BR 116 / KM 630",
      "cidade": "Jaguaquara",
      "s500": 8.78,
-     "s10": 6.64,
+     "s10": 6.61,
      "bandeira": "BR",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Grão de Ouro",
      "rodovia": "BR 116 / KM 443",
      "cidade": "Antônio Cardoso",
      "s500": 8.78,
-     "s10": 6.44,
+     "s10": 6.36,
      "bandeira": "BR",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Itabuna",
@@ -130,38 +130,28 @@
      "rodovia": "BR 116 / KM 484",
      "cidade": "Rafael Jambeiro",
      "s500": 8.78,
-     "s10": 6.44,
+     "s10": 6.26,
      "bandeira": "BR",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-27"
-    },
-    {
-     "nome": "Maracanã II",
-     "rodovia": "BR-116",
-     "cidade": "Rafael Jambeiro",
-     "s500": 6.59,
-     "s10": null,
-     "bandeira": "BR"
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Novo Ponto",
      "rodovia": "BR 116 / KM 562",
      "cidade": "Brejões",
      "s500": 8.78,
-     "s10": 6.45,
-     "bandeira": "REDE HG",
-     "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10": 7.45,
+     "bandeira": "REDE HG"
     },
     {
      "nome": "Papa Léguas III",
      "rodovia": "BR 116 / KM 522",
      "cidade": "Itatim",
      "s500": 8.78,
-     "s10": 6.34,
+     "s10": 6.26,
      "bandeira": "REDE HG",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10Data": "2026-11-27"
     },
     {
      "nome": "Parque dos Coqueiros",
@@ -171,7 +161,7 @@
      "s10": 6.46,
      "bandeira": "SHELL",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-26"
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Salvador",
@@ -258,10 +248,10 @@
      "rodovia": "BR 116 / KM 785",
      "cidade": "Planalto",
      "s500": 8.78,
-     "s10": 6.51,
+     "s10": 6.48,
      "bandeira": "BR",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-27"
+     "s10Data": "2026-11-28"
     }
    ]
   },
@@ -292,8 +282,10 @@
      "rodovia": "Av. D c/ Anel Rodoviário / N°1310",
      "cidade": "Montes Claros",
      "s500": 7.49,
-     "s10": 7.79,
-     "bandeira": "BR"
+     "s10": 6.68,
+     "bandeira": "BR",
+     "s10Fonte": "ticketlog",
+     "s10Data": "2026-11-27"
     },
     {
      "nome": "Papa Léguas I",
@@ -344,8 +336,10 @@
      "rodovia": "BR 365 / KM 522",
      "cidade": "Monte Carmelo",
      "s500": 8.79,
-     "s10": 8.69,
-     "bandeira": "REDE HG"
+     "s10": 6.68,
+     "bandeira": "REDE HG",
+     "s10Fonte": "ticketlog",
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Cherokee",
@@ -388,18 +382,20 @@
      "rodovia": "BR 381 / KM 158",
      "cidade": "Gov. Valadares",
      "s500": null,
-     "s10": 6.78,
+     "s10": 6.68,
      "bandeira": "BR",
      "s10Fonte": "ticketlog",
-     "s10Data": "2026-11-23"
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "JR",
      "rodovia": "BR 116 / KM 448",
      "cidade": "Engenheiro Caldas",
      "s500": 6.92,
-     "s10": 7.22,
-     "bandeira": "SHELL"
+     "s10": 6.78,
+     "bandeira": "SHELL",
+     "s10Fonte": "ticketlog",
+     "s10Data": "2026-11-28"
     },
     {
      "nome": "Lajinha",
@@ -500,15 +496,8 @@
    ]
   }
  ],
- "ticketlogEm": "2026-11-27",
+ "ticketlogEm": "2026-11-30",
  "extras": [
-  {
-   "nome": "Reforco 6",
-   "cidade": "Rio Largo",
-   "uf": "AL",
-   "s10": 7.82,
-   "data": "2026-11-26"
-  },
   {
    "nome": "Reforco Ii",
    "cidade": "Umbauba",
