@@ -9,7 +9,9 @@ import atualizar_precos_portal as pp
 import importar_abastecimentos as ab
 import importar_precos as pr
 import importar_precos_pdf as pdf
+import importar_precos_mapa as mapa
 import importar_precos_ticketlog as tl
+from importar_precos_ticketlog import sobrepor as tl_sobrepor
 from comum import achar_coluna, numero
 
 
@@ -389,6 +391,83 @@ class PrioridadeTicketlog(unittest.TestCase):
         antes = repr(anterior)
         pp.manter_ticketlog(self.snap(self.posto("Alagoas 101", 7.46)), anterior, self.HOJE)
         self.assertEqual(repr(anterior), antes)
+
+
+class MapaS10(unittest.TestCase):
+    HOJE = pp.date(2026, 12, 1)
+
+    ARQUIVO = "\n".join([
+        "AL SAO SEBASTIAO;Posto Alagoas 101;6,88;18/11/2026 09:04",
+        "BA SAO GONCALO DOS CAMPOS;Posto Talisma;7,79;27/11/2026 09:17",
+        "TO TALISMA;Posto Talisma;6,38;27/11/2026 11:04",
+        "BA SALVADOR;Posto Salvador 324;6,56;27/11/2026 15:16",
+        "MG GOVERNADOR VALADARES;Posto Ferrari Rede Hg;6,98;28/07/2026 15:26",
+        "MG TEOFILO OTONI;Posto Boiadeiro Iii;7,89;21/09/2026 09:49",
+        "BA ITABUNA;Posto Itabuna;94,90;27/11/2026 10:25",
+        "linha quebrada",
+    ])
+
+    def base(self):
+        mk = lambda nome, s10: {"nome": nome, "rodovia": "r", "cidade": "c", "s500": 7.0, "s10": s10, "bandeira": "BR"}
+        return {"regioes": [
+            {"sigla": "AL", "nome": "Alagoas", "postos": [mk("Alagoas 101", 6.89)]},
+            {"sigla": "TO", "nome": "Tocantins", "postos": [mk("Talisma", 6.59)]},
+            {"sigla": "BA-N", "nome": "Bahia Norte", "postos": [mk("Salvador", 6.80), mk("Itabuna", 6.79)]},
+            {"sigla": "MG-C", "nome": "Minas Gerais Centro", "postos": [mk("Ferrari", None)]},
+        ]}
+
+    def aplicar(self, max_dias=None):
+        return tl_sobrepor(self.base(), mapa.ler_linhas(self.ARQUIVO), self.HOJE, max_dias, {"SALVADOR 324": "SALVADOR"})
+
+    def postos(self, snap):
+        return {p["nome"]: p for r in snap["regioes"] for p in r["postos"]}
+
+    def test_le_as_linhas_e_ignora_as_quebradas(self):
+        linhas = mapa.ler_linhas(self.ARQUIVO)
+        self.assertEqual(len(linhas), 7)
+        self.assertEqual((linhas[0]["uf"], linhas[0]["cidade"], linhas[0]["preco"], str(linhas[0]["data"])), ("AL", "SAO SEBASTIAO", 6.88, "2026-11-18"))
+
+    def test_mesmo_nome_em_outro_estado_nao_e_o_nosso_posto(self):
+        snap, _ = self.aplicar()
+        self.assertEqual(self.postos(snap)["Talisma"]["s10"], 6.38)  # o do Tocantins, não o da Bahia (7,79)
+
+    def test_sem_limite_de_idade_o_preco_do_mapa_vale_mesmo_antigo(self):
+        snap, _ = self.aplicar(None)
+        p = self.postos(snap)
+        self.assertEqual((p["Ferrari"]["s10"], p["Ferrari"]["s10Data"]), (6.98, "2026-07-28"))
+        self.assertEqual(p["Alagoas 101"]["s10"], 6.88)
+
+    def test_com_limite_de_idade_preco_velho_e_ignorado(self):
+        snap, rel = self.aplicar(30)
+        self.assertIsNone(self.postos(snap)["Ferrari"]["s10"])
+        self.assertIn("Ferrari", dict(rel["velhos"]))
+
+    def test_apelido_e_preco_implausivel(self):
+        snap, rel = self.aplicar()
+        p = self.postos(snap)
+        self.assertEqual(p["Salvador"]["s10"], 6.56)
+        self.assertEqual(p["Itabuna"]["s10"], 6.79)  # R$ 94,90 é erro de cadastro: mantém o que havia
+        self.assertEqual(dict(rel["velhos"])["Itabuna"], "preço fora do plausível")
+
+    def test_posto_fora_da_tabela_vira_extra(self):
+        snap, _ = self.aplicar()
+        self.assertEqual([(e["nome"], e["uf"], e["s10"]) for e in snap["extras"]], [("Boiadeiro Iii", "MG", 7.89)])
+
+    def test_trava_do_robo_vale_para_o_snapshot_do_mapa_do_dia(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "precos").mkdir()
+            antigo = pp.DADOS
+            pp.DADOS = Path(tmp)
+            try:
+                (Path(tmp) / "precos" / "2026-12-01.json").write_text(json.dumps({"origem": "mapa", "regioes": []}))
+                self.assertTrue(pp.manual_do_dia({"snapshots": ["2026-12-01"]}, "2026-12-01"))
+                self.assertFalse(pp.manual_do_dia({"snapshots": ["2026-12-01"]}, "2026-12-02"))
+            finally:
+                pp.DADOS = antigo
 
 
 class Publicar(unittest.TestCase):
