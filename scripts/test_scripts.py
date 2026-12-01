@@ -6,6 +6,7 @@ import unittest
 
 import atualizar_e_publicar as pub
 import atualizar_precos_portal as pp
+import atualizar_mapa as robo
 import importar_abastecimentos as ab
 import importar_precos as pr
 import importar_precos_pdf as pdf
@@ -468,6 +469,28 @@ class MapaS10(unittest.TestCase):
                 self.assertFalse(pp.manual_do_dia({"snapshots": ["2026-12-01"]}, "2026-12-02"))
             finally:
                 pp.DADOS = antigo
+
+
+class RoboMapa(unittest.TestCase):
+    def rel(self, atualizados=45, velhos=2, sem_linha=1, implausiveis=0):
+        return {"atualizados": ["p"] * atualizados, "velhos": [("p", "x")] * velhos, "sem_linha": ["p"] * sem_linha, "implausiveis": implausiveis}
+
+    def test_leitura_normal_pode_publicar(self):
+        self.assertEqual(robo.conferir(self.rel(), 49), [])
+
+    def test_leitura_curta_demais_nao_publica(self):
+        self.assertIn("só 12 postos", robo.conferir(self.rel(), 12)[0])
+
+    def test_poucos_postos_da_tabela_atualizados_nao_publica(self):
+        problemas = robo.conferir(self.rel(atualizados=20, velhos=10, sem_linha=18), 80)
+        self.assertEqual(len(problemas), 1)
+        self.assertIn("20 de 48", problemas[0])
+
+    def test_muitos_precos_implausiveis_nao_publica(self):
+        self.assertIn("fora do plausível", robo.conferir(self.rel(implausiveis=4), 49)[0])
+
+    def test_varios_problemas_vem_juntos(self):
+        self.assertEqual(len(robo.conferir(self.rel(atualizados=5, implausiveis=9), 10)), 3)
 
 
 class Publicar(unittest.TestCase):
