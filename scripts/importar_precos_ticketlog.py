@@ -47,7 +47,11 @@ def ler_linhas(texto: str) -> list[dict]:
     return linhas
 
 
-def motivo_descarte(t: dict, hoje: date, max_dias: int) -> str | None:
+UF_DA_REGIAO = {"AL": "AL", "BA-N": "BA", "BA-S": "BA", "ES": "ES", "TO": "TO", "MG-N": "MG", "MG-C": "MG", "MG-S": "MG"}
+
+
+def motivo_descarte(t: dict, hoje: date, max_dias: int | None) -> str | None:
+    """Por que um preço não vale; max_dias None = sem limite de idade."""
     if t["preco"] is None or not (PRECO_MIN <= t["preco"] <= PRECO_MAX):
         return "preço fora do plausível"
     if t["data"] is None:
@@ -55,15 +59,20 @@ def motivo_descarte(t: dict, hoje: date, max_dias: int) -> str | None:
     idade = (hoje - t["data"]).days
     if idade < 0:
         return "data no futuro"
-    if idade > max_dias:
+    if max_dias is not None and idade > max_dias:
         return f"preço de {idade} dias atrás"
     return None
 
 
-def sobrepor(base: dict, linhas: list[dict], hoje: date, max_dias: int, apelidos: dict) -> tuple[dict, dict]:
-    """Aplica o S-10 da Ticketlog sobre o snapshot-base. Devolve (snapshot novo, relatório)."""
+def sobrepor(base: dict, linhas: list[dict], hoje: date, max_dias: int | None, apelidos: dict) -> tuple[dict, dict]:
+    """Aplica o S-10 da Ticketlog sobre o snapshot-base. Devolve (snapshot novo, relatório).
+
+    Se a linha traz o estado (uf) e o posto da tabela é de outro estado, é outro posto com o mesmo nome
+    (ex.: dois "Posto Talisma") e a linha é ignorada.
+    """
     snap = copy.deepcopy(base)
     indice = {normalizar(p["nome"]): p for r in snap["regioes"] for p in r["postos"]}
+    uf_do_posto = {normalizar(p["nome"]): UF_DA_REGIAO.get(r["sigla"], "") for r in snap["regioes"] for p in r["postos"]}
     for p in indice.values():  # recomeça: a marca de fonte vale só para esta leitura
         p.pop("s10Fonte", None)
         p.pop("s10Data", None)
@@ -72,6 +81,8 @@ def sobrepor(base: dict, linhas: list[dict], hoje: date, max_dias: int, apelidos
     for t in linhas:
         k = normalizar(t["nome"])
         k = apelidos.get(k, k)
+        if t["uf"] and uf_do_posto.get(k) and t["uf"] != uf_do_posto[k]:
+            continue  # mesmo nome, outro estado: não é o nosso posto
         if k in vistos:
             continue
         vistos.add(k)

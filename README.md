@@ -83,6 +83,20 @@ python scripts/importar_precos_pdf.py "C:/caminho/Preços Atualizados.pdf"      
 
 A data vem do cabeçalho do PDF. Os postos do PDF recebem S-500 e S-10 do PDF ("-" = sem preço); os que não estão no PDF mantêm o preço que já tinham (por exemplo, o do portal). O snapshot sai marcado com `"origem": "pdf"`, e o robô automático do portal **não o sobrescreve no mesmo dia**; no dia seguinte ele volta a rodar normalmente.
 
+**S-10 pelo mapa "Onde comprar" da Ticketlog (fonte principal)**. O mapa (`maps.goodcard.com.br`), aberto pelo Sou Log+ com o login da empresa, mostra o preço do Diesel S-10 de cada posto, com data e hora da última atualização. É a fonte mais atual (vários preços do próprio dia). Exige alguém logado na Ticketlog, então não roda sozinho. Leva uns 5 minutos:
+
+1. No Sou Log+, clique em "Pesquisar Postos". O mapa abre com `appOrigem=sou-log-plus` no endereço e "REDE HG TRANSPORTADORA" no topo.
+2. No mapa: "Bairro" > qualquer cidade > "Buscar" > "Selecionar combustíveis" > marque "Diesel S-10 Comum" > "Selecionar".
+3. Aperte F12, vá em "Console", cole `scripts/mapa_extrair.js` e dê Enter. Ele percorre as 37 cidades dos nossos postos (uma por vez, com pausa) e copia o resultado.
+4. Cole num arquivo `scripts/entrada/mapa.csv` e rode:
+
+```bash
+python scripts/importar_precos_mapa.py scripts/entrada/mapa.csv --sem-gravar --max-dias 30   # só mostra
+python scripts/importar_precos_mapa.py scripts/entrada/mapa.csv --max-dias 30                # grava o snapshot de hoje
+```
+
+O casamento é por nome **e estado** (há outro "Posto Talisma" na Bahia, que não é o nosso). Só o S-10 Comum é tocado, e o preço precisa ser plausível (R$ 5,00 a R$ 11,00). Com `--max-dias N`, preços mais velhos que N dias são ignorados e o posto mantém o que tinha; sem a opção, qualquer idade vale. O relatório lista sempre os preços com mais de 7 dias. O Euclides da Cunha 116 não está no mapa (não é credenciado na Ticketlog) e mantém o preço que já tinha. Se entrar posto de cidade nova, acrescente a cidade na lista do `mapa_extrair.js`. O snapshot sai com `"origem": "mapa"`, e o robô do portal não o sobrescreve no mesmo dia.
+
 **S-10 da Ticketlog** (página TED → Gestão de Preço, "Postos onde abasteço"). É a fonte mais atual do S-10, mas só vale para o S-10 Comum (a página não tem S-500) e exige você logado na Ticketlog, então não roda sozinho. Leva 1 minuto:
 
 1. Logado, abra `https://plataforma.ticketlog.com.br/fuel-negotiation/price-management/list`.

@@ -133,14 +133,14 @@ def mudou(snapshot: dict, base: dict) -> bool:
 
 
 def manual_do_dia(idx: dict, data: str) -> bool:
-    """True se o snapshot da própria data foi gravado à mão a partir de um PDF e o robô não deve sobrescrevê-lo.
+    """True se o snapshot da própria data foi gravado à mão (PDF ou leitura do mapa) e o robô não deve sobrescrevê-lo.
 
     O snapshot da Ticketlog não entra aqui: o robô pode refazê-lo, porque preserva o S-10 da Ticketlog que
     ainda estiver dentro do prazo (veja manter_ticketlog).
     """
     if data not in idx["snapshots"]:
         return False
-    return ler_json(DADOS / "precos" / f"{data}.json").get("origem") == "pdf"
+    return ler_json(DADOS / "precos" / f"{data}.json").get("origem") in ("pdf", "mapa")
 
 
 LIMITE_TICKETLOG_DIAS = 7
