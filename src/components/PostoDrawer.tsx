@@ -105,7 +105,7 @@ export function PostoDrawer({ posto, onClose }: { posto: Posto | null; onClose: 
                       <div className="preco-grande preco-s10 num">{fmtBRL(posto.s10)}</div>
                     </div>
                   </div>
-                  <p className="muted fonte-linha">Ticketlog, atualizado em {fmtDateLong(posto.s10Data)}</p>
+                  <p className="muted fonte-linha">Mapa Ticketlog, preço de {fmtDateLong(posto.s10Data)}</p>
                 </section>
               )}
               <p className="aviso">
@@ -134,7 +134,7 @@ export function PostoDrawer({ posto, onClose }: { posto: Posto | null; onClose: 
               </div>
               {atual.ticketlogEm && posto.s10 !== null && (
                 <p className="muted fonte-linha">
-                  S-10: {posto.s10Fonte === "ticketlog" && posto.s10Data ? `Ticketlog, atualizado em ${fmtDateLong(posto.s10Data)}` : "preço da tabela (portal/PDF)"}
+                  S-10: {posto.s10Fonte === "ticketlog" && posto.s10Data ? `Mapa Ticketlog, preço de ${fmtDateLong(posto.s10Data)}` : "preço anterior da tabela (o mapa não tem este posto)"}
                 </p>
               )}
               <dl className="drawer-meta">
@@ -150,7 +150,7 @@ export function PostoDrawer({ posto, onClose }: { posto: Posto | null; onClose: 
                 </div>
                 <div>
                   <dt>Atualizado em</dt>
-                  <dd>{fmtDateLong(atual.atualizadoEm)}</dd>
+                  <dd>{fmtDateLong(posto.s10Fonte === "ticketlog" && posto.s10Data ? posto.s10Data : atual.atualizadoEm)}</dd>
                 </div>
               </dl>
             </section>

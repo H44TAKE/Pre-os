@@ -47,7 +47,7 @@ export function Layout() {
                 Preços de <strong className="num">{fmtDateLong(estado.dataset.atual.atualizadoEm)}</strong>
                 {estado.dataset.atual.ticketlogEm && (
                   <>
-                    {" "}· Ticketlog <strong className="num">{fmtDateLong(estado.dataset.atual.ticketlogEm)}</strong>
+                    {" "}· Mapa Ticketlog <strong className="num">{fmtDateLong(estado.dataset.atual.ticketlogEm)}</strong>
                   </>
                 )}
               </span>

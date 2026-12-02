@@ -34,10 +34,10 @@ export function AvisoNaoAbastece() {
   );
 }
 
-/** Marca discreta: o S-10 veio da tabela (portal/PDF) e não da leitura da Ticketlog. */
+/** Marca discreta: o S-10 veio da tabela anterior e não da leitura do mapa Ticketlog. */
 export function FonteTabela() {
   return (
-    <span className="fonte-tabela" title="Preço da tabela (portal/PDF): a Ticketlog não tinha um preço recente deste posto">
+    <span className="fonte-tabela" title="Preço anterior da tabela: o mapa Ticketlog não tem preço deste posto">
       tabela
     </span>
   );

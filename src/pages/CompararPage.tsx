@@ -57,7 +57,7 @@ function Lado({ lado, posto, agg }: { lado: "A" | "B"; posto: Posto; agg: AggPos
                 <div className="preco-grande preco-s10 num">{fmtBRL(posto.s10)}</div>
               </div>
             </div>
-            <p className="muted fonte-linha">Ticketlog, atualizado em {fmtDateLong(posto.s10Data)}</p>
+            <p className="muted fonte-linha">Mapa Ticketlog, preço de {fmtDateLong(posto.s10Data)}</p>
           </>
         ) : (
           <p className="aviso">Sem preço de referência atual para este posto.</p>
