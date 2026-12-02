@@ -4,14 +4,13 @@ Uso:
     python scripts/gerar_tabela_imagem.py                 # usa o snapshot mais recente
     python scripts/gerar_tabela_imagem.py --saida minha.png
 
-Não entram os postos da lista "naoAbastecemos" (public/data/avisos.json) nem os sem preço de S-10.
+Não entram os postos sem preço de S-10.
 Usa o Chrome instalado no computador para desenhar a imagem.
 """
 import argparse
 import html
 from datetime import date
 
-from atualizar_precos_portal import normalizar
 from comum import DADOS, RAIZ, ler_json
 
 ESTADOS = {"AL": "Alagoas", "BA": "Bahia", "ES": "Espírito Santo", "MG": "Minas Gerais", "TO": "Tocantins"}
@@ -43,11 +42,10 @@ def carregar(nome_snapshot: str | None):
     idx = ler_json(DADOS / "precos" / "index.json")["snapshots"]
     dia = nome_snapshot or sorted(idx)[-1]
     snap = ler_json(DADOS / "precos" / f"{dia}.json")
-    bloqueados = {normalizar(n) for n in ler_json(DADOS / "avisos.json").get("naoAbastecemos", [])}
     por_uf: dict[str, list[dict]] = {u: [] for u in ESTADOS}
     for r in snap["regioes"]:
         for p in r["postos"]:
-            if p["s10"] is None or normalizar(p["nome"]) in bloqueados:
+            if p["s10"] is None:
                 continue
             if p.get("s10Data") and (date.fromisoformat(snap["atualizadoEm"]) - date.fromisoformat(p["s10Data"])).days > MAX_DIAS:
                 continue

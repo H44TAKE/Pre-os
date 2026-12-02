@@ -140,7 +140,7 @@ Preços e histórico usam nomes diferentes para o mesmo posto ("Ravena" × "POST
 
 O deploy sai da branch `main`. O Vercel detecta o Vite sozinho (`npm run build`, saída `dist/`). O `vercel.json` só redireciona as rotas do site (`/historico`, `/comparar`) para `index.html`, exceto `/data/`, `/brand/` e `/assets/`.
 
-**Atualização automática de quem está com o site aberto.** Uma aba aberta e visível confere a cada 5 minutos (e sempre que a pessoa volta para a aba) se há dados novos: preços, abastecimentos e avisos. Se houver, a tela se atualiza sozinha, sem recarregar a página, sem perder filtros e sem mostrar a tela de carregamento. Uma checagem sem mudança custa só uma resposta "304" do servidor. Quando é publicada uma **versão nova do próprio site**, a aba recarrega sozinha (os filtros, o produto, o período e o posto aberto vivem na URL, então voltam do jeito que estavam); isso não acontece enquanto a pessoa está digitando ou escolhendo algo num campo. Código em `src/lib/data.tsx` e `src/lib/versao.ts`.
+**Atualização automática de quem está com o site aberto.** Uma aba aberta e visível confere a cada 5 minutos (e sempre que a pessoa volta para a aba) se há dados novos: preços e abastecimentos. Se houver, a tela se atualiza sozinha, sem recarregar a página, sem perder filtros e sem mostrar a tela de carregamento. Uma checagem sem mudança custa só uma resposta "304" do servidor. Quando é publicada uma **versão nova do próprio site**, a aba recarrega sozinha (os filtros, o produto, o período e o posto aberto vivem na URL, então voltam do jeito que estavam); isso não acontece enquanto a pessoa está digitando ou escolhendo algo num campo. Código em `src/lib/data.tsx` e `src/lib/versao.ts`.
 
 ## Privacidade
 

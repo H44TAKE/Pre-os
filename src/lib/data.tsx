@@ -47,21 +47,18 @@ async function carregarDataset(): Promise<{ dataset: Dataset; assinatura: string
   const textoIdx = await getTexto("/data/precos/index.json");
   const datas = [...(JSON.parse(textoIdx) as { snapshots: string[] }).snapshots].sort();
   if (!datas.length) throw new Error("Nenhum snapshot de preços encontrado.");
-  const [textoAtual, textoAnterior, textoAbast, textoAvisos] = await Promise.all([
+  const [textoAtual, textoAnterior, textoAbast] = await Promise.all([
     getTexto(`/data/precos/${datas[datas.length - 1]}.json`),
     datas.length > 1 ? getTexto(`/data/precos/${datas[datas.length - 2]}.json`) : Promise.resolve(""),
     getTexto("/data/abastecimentos.json"),
-    // os avisos são opcionais: sem o arquivo, nenhum posto recebe etiqueta
-    getTexto("/data/avisos.json").catch(() => '{"naoAbastecemos":[]}'),
   ]);
   const atual = unirRegioes(JSON.parse(textoAtual) as SnapshotPrecos);
   const anterior = textoAnterior ? unirRegioes(JSON.parse(textoAnterior) as SnapshotPrecos) : null;
   const abastecimentos = JSON.parse(textoAbast) as DadosAbastecimento;
-  const avisos = JSON.parse(textoAvisos) as { naoAbastecemos: string[] };
-  const postos = montarPostos(atual, anterior, abastecimentos, avisos.naoAbastecemos);
+  const postos = montarPostos(atual, anterior, abastecimentos);
   return {
     dataset: { atual, anterior, abastecimentos, postos, kpis: calcularKpis(postos) },
-    assinatura: [textoIdx, textoAtual, textoAnterior, textoAbast, textoAvisos].join("\u0001"),
+    assinatura: [textoIdx, textoAtual, textoAnterior, textoAbast].join("\u0001"),
   };
 }
 
