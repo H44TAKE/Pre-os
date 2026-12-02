@@ -26,21 +26,27 @@
   let feitas = 0;
   for (const [uf, cidade] of CIDADES) {
     try {
-      $("#ufBairro").val(uf); $("#cidadeBairro").val(cidade); $("#geom-bairro").val("");
-      const antes = linhas().map((l) => l.innerText).join("|");
-      clickBuscarBairro();
-      for (let t = 0; t < 40; t++) { await espera(500); const lis = linhas(); if ((lis.length > 0 && lis.map((l) => l.innerText).join("|") !== antes) || contagem() === 0) break; }
-      const total = contagem(); let ultimo = -1, tent = 0;
-      for (let t = 0; t < 30; t++) { const n = linhas().length; if (total !== null && n >= total) break; if (n === ultimo) { if (++tent >= 3) break; } else tent = 0; ultimo = n; const r = rolavel(); if (r) r.scrollTop = r.scrollHeight; await espera(700); }
-      for (const li of linhas()) {
-        const n = li.querySelector(".geo-lista-nome"); const e = li.querySelector(".geo-lista-end");
-        const d = li.querySelector(".div_combustivel_" + COD_S10);
-        const v = d && d.querySelector(".span-valor-preco-combustivel");
-        if (!n || !v) continue; // posto sem preço de S-10 informado
-        const dt = [...d.querySelectorAll(".span-dt-preco-combustivel")].map((s) => s.textContent);
-        const nome = n.getAttribute("title") || n.textContent;
-        const chave = [uf, cidade, nome, e ? e.textContent : ""].join("|");
-        if (!saida.has(chave)) saida.set(chave, [uf + " " + cidade, nome, v.textContent, (dt[0] || "") + " " + (dt[1] || "")].join(";"));
+      let achou = 0;
+      // às vezes o mapa devolve a lista sem preços; repete a busca da cidade até 3 vezes
+      for (let tentativa = 0; tentativa < 3 && !achou; tentativa++) {
+        $("#ufBairro").val(uf); $("#cidadeBairro").val(cidade); $("#geom-bairro").val("");
+        const antes = linhas().map((l) => l.innerText).join("|");
+        clickBuscarBairro();
+        for (let t = 0; t < 40; t++) { await espera(500); const lis = linhas(); if ((lis.length > 0 && lis.map((l) => l.innerText).join("|") !== antes) || contagem() === 0) break; }
+        const total = contagem(); let ultimo = -1, tent = 0;
+        for (let t = 0; t < 30; t++) { const n = linhas().length; if (total !== null && n >= total) break; if (n === ultimo) { if (++tent >= 3) break; } else tent = 0; ultimo = n; const r = rolavel(); if (r) r.scrollTop = r.scrollHeight; await espera(700); }
+        for (const li of linhas()) {
+          const n = li.querySelector(".geo-lista-nome"); const e = li.querySelector(".geo-lista-end");
+          const d = li.querySelector(".div_combustivel_" + COD_S10);
+          const v = d && d.querySelector(".span-valor-preco-combustivel");
+          if (!n || !v) continue; // posto sem preço de S-10 informado
+          achou++;
+          const dt = [...d.querySelectorAll(".span-dt-preco-combustivel")].map((s) => s.textContent);
+          const nome = n.getAttribute("title") || n.textContent;
+          const chave = [uf, cidade, nome, e ? e.textContent : ""].join("|");
+          if (!saida.has(chave)) saida.set(chave, [uf + " " + cidade, nome, v.textContent, (dt[0] || "") + " " + (dt[1] || "")].join(";"));
+        }
+        if (!achou) await espera(2000);
       }
     } catch (err) { console.warn("Falhou em " + uf + " " + cidade + ": " + err.message); }
     feitas++;

@@ -150,6 +150,18 @@ def escolher_combustiveis(mapa) -> None:
     time.sleep(2)
 
 
+def registrar_falha(ctx) -> None:
+    """Guarda o endereço e uma captura de cada aba aberta, para entender onde o robô parou."""
+    for i, pg in enumerate(ctx.pages):
+        try:
+            caminho = RAIZ / "scripts" / "entrada" / f"falha-{i}.png"
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            pg.screenshot(path=str(caminho))
+            log(f"Aba {i} na hora da falha: {pg.url.split('?')[0]} (captura em scripts/entrada/{caminho.name})")
+        except Exception as e:  # o diagnóstico nunca pode esconder o erro original
+            log(f"Não consegui capturar a aba {i}: {e}")
+
+
 def ler_mapa() -> tuple[str, subprocess.Popen | None]:
     """Cuida do Chrome, do login e da leitura. Devolve o texto lido e o processo do Chrome (para fechar depois)."""
     from playwright.sync_api import sync_playwright
@@ -169,24 +181,44 @@ def ler_mapa() -> tuple[str, subprocess.Popen | None]:
         with sync_playwright() as pw:
             browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}")
             ctx = browser.contexts[0]
-            sou = next((p for p in ctx.pages if "plataforma.ticketlog" in p.url), ctx.pages[0])
-            sou.bring_to_front()
-            if "/home" not in sou.url:
-                sou.goto(URL_HOME)
-            link = sou.get_by_role("link", name="Pesquisar Postos")
-            link.wait_for(state="visible", timeout=60000)
-            log("Login confirmado; abrindo o mapa.")
-            with ctx.expect_page(timeout=30000) as nova:
-                link.click()
-            mapa = nova.value
-            mapa.wait_for_function("typeof clickBuscarBairro === 'function' && !!document.querySelector('#ufBairro')", timeout=60000)
-            mapa.wait_for_function("document.body.innerText.includes('REDE HG TRANSPORTADORA')", timeout=20000)
-            mapa.evaluate("() => { $('#ufBairro').val('MG'); $('#cidadeBairro').val('GOVERNADOR VALADARES'); $('#geom-bairro').val(''); clickBuscarBairro(); }")
-            mapa.wait_for_selector("#geom-scrolLista li", timeout=60000)
-            escolher_combustiveis(mapa)
-            log("S-10 marcado; lendo as cidades (leva uns 6 minutos)...")
-            js = "\n".join(l for l in ARQ_JS.read_text(encoding="utf8").splitlines() if not l.lstrip().startswith("//")).strip().rstrip(";")
-            texto = mapa.evaluate(js)
+            try:
+                sou = next((p for p in ctx.pages if "plataforma.ticketlog" in p.url or "edenred" in p.url), ctx.pages[0])
+                sou.bring_to_front()
+                log(f"Aba do login: {sou.url.split('?')[0]}")
+                # logo após o login a Ticketlog passa uns 30 s numa tela de carregamento: não navegar antes de ela terminar
+                sou.wait_for_url(lambda u: "plataforma.ticketlog.com.br" in u and "login-callback" not in u, timeout=150000)
+                log(f"Login concluído; página: {sou.url.split('?')[0]}")
+                if "/home" not in sou.url:
+                    sou.goto(URL_HOME)
+                # o cartão é um bloco clicável (para o navegador não é "link"), então se procura pelo texto
+                link = sou.get_by_text("Pesquisar Postos", exact=True).first
+                link.wait_for(state="visible", timeout=90000)
+                log("Abrindo o mapa.")
+                with ctx.expect_page(timeout=30000) as nova:
+                    link.click()
+                mapa = nova.value
+                mapa.wait_for_function("typeof clickBuscarBairro === 'function' && !!document.querySelector('#ufBairro')", timeout=60000)
+                mapa.wait_for_function("document.body.innerText.includes('REDE HG TRANSPORTADORA')", timeout=20000)
+                mapa.wait_for_function("typeof map !== 'undefined' && !!map.getBounds && !!map.getBounds()", timeout=60000)  # mapa do Google pronto
+                mapa.get_by_text("Bairro", exact=True).locator("visible=true").first.click(timeout=15000)  # abre o painel de busca por bairro, como a pessoa faz
+                time.sleep(2)
+                mapa.evaluate("() => { $('#ufBairro').val('MG'); $('#cidadeBairro').val('GOVERNADOR VALADARES'); $('#geom-bairro').val(''); }")
+                try:
+                    mapa.get_by_text("Buscar", exact=True).locator("visible=true").first.click(timeout=5000)
+                except Exception:
+                    mapa.evaluate("() => clickBuscarBairro()")
+                try:
+                    mapa.wait_for_selector("#geom-scrolLista li", timeout=30000)
+                except Exception:
+                    log("Painel visível: " + mapa.evaluate("() => [...document.querySelectorAll('button,input,select,a')].filter(e=>e.offsetParent).map(e=>(e.id||e.className||e.tagName)+'|'+(e.innerText||e.value||'').slice(0,20)).slice(0,60).join(' ; ')"))
+                    raise
+                escolher_combustiveis(mapa)
+                log("S-10 marcado; lendo as cidades (leva uns 6 minutos)...")
+                js = "\n".join(l for l in ARQ_JS.read_text(encoding="utf8").splitlines() if not l.lstrip().startswith("//")).strip().rstrip(";")
+                texto = mapa.evaluate(js)
+            except Exception:
+                registrar_falha(ctx)
+                raise
             browser.close()
         return texto or "", proc
     except Exception:
