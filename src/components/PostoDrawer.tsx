@@ -134,7 +134,7 @@ export function PostoDrawer({ posto, onClose }: { posto: Posto | null; onClose: 
               </div>
               {atual.ticketlogEm && posto.s10 !== null && (
                 <p className="muted fonte-linha">
-                  S-10: {posto.s10Fonte === "ticketlog" && posto.s10Data ? `Mapa Ticketlog, preço de ${fmtDateLong(posto.s10Data)}` : "preço anterior da tabela (o mapa não tem este posto)"}
+                  S-10: {posto.s10Fonte === "ticketlog" && posto.s10Data ? "Mapa Ticketlog" : "preço anterior da tabela (o mapa não tem este posto)"}
                 </p>
               )}
               <dl className="drawer-meta">

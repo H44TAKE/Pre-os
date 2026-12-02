@@ -14,6 +14,26 @@ async function getTexto(path: string): Promise<string> {
   return res.text();
 }
 
+/** Os estados não são mais subdivididos: MG-N/MG-C/MG-S viram "MG", BA-N/BA-S viram "BA". */
+const ESTADOS: Record<string, { sigla: string; nome: string }> = {
+  "MG-N": { sigla: "MG", nome: "Minas Gerais" },
+  "MG-C": { sigla: "MG", nome: "Minas Gerais" },
+  "MG-S": { sigla: "MG", nome: "Minas Gerais" },
+  "BA-N": { sigla: "BA", nome: "Bahia" },
+  "BA-S": { sigla: "BA", nome: "Bahia" },
+};
+
+export function unirRegioes(snap: SnapshotPrecos): SnapshotPrecos {
+  const porSigla = new Map<string, SnapshotPrecos["regioes"][number]>();
+  for (const r of snap.regioes) {
+    const e = ESTADOS[r.sigla] ?? { sigla: r.sigla, nome: r.nome };
+    const alvo = porSigla.get(e.sigla) ?? { ...r, sigla: e.sigla, nome: e.nome, postos: [] };
+    alvo.postos = [...alvo.postos, ...r.postos];
+    porSigla.set(e.sigla, alvo);
+  }
+  return { ...snap, regioes: [...porSigla.values()] };
+}
+
 export interface Dataset {
   atual: SnapshotPrecos;
   anterior: SnapshotPrecos | null;
@@ -34,8 +54,8 @@ async function carregarDataset(): Promise<{ dataset: Dataset; assinatura: string
     // os avisos são opcionais: sem o arquivo, nenhum posto recebe etiqueta
     getTexto("/data/avisos.json").catch(() => '{"naoAbastecemos":[]}'),
   ]);
-  const atual = JSON.parse(textoAtual) as SnapshotPrecos;
-  const anterior = textoAnterior ? (JSON.parse(textoAnterior) as SnapshotPrecos) : null;
+  const atual = unirRegioes(JSON.parse(textoAtual) as SnapshotPrecos);
+  const anterior = textoAnterior ? unirRegioes(JSON.parse(textoAnterior) as SnapshotPrecos) : null;
   const abastecimentos = JSON.parse(textoAbast) as DadosAbastecimento;
   const avisos = JSON.parse(textoAvisos) as { naoAbastecemos: string[] };
   const postos = montarPostos(atual, anterior, abastecimentos, avisos.naoAbastecemos);
