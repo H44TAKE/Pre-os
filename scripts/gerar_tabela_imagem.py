@@ -1,23 +1,52 @@
-"""Gera uma imagem (PNG) com os 10 postos de S-10 mais baratos de cada estado, para os caminhoneiros.
+"""Gera uma imagem (PNG) com o preço do S-10 dos postos, por estado e, dentro do estado, por BR, para os caminhoneiros.
 
 Uso:
     python scripts/gerar_tabela_imagem.py                 # usa o snapshot mais recente
     python scripts/gerar_tabela_imagem.py --saida minha.png
 
-Não entram os postos sem preço de S-10.
+Em cada BR, os postos vão do mais barato ao mais caro. As BRs com um posto só ficam juntas em "Outras BRs".
+Posto em avenida de cidade (sem "BR" no endereço) entra na BR da cidade, pela lista BR_DA_CIDADE.
+Não entram os postos sem preço de S-10 nem os com preço mais velho que MAX_DIAS.
 Usa o Chrome instalado no computador para desenhar a imagem.
 """
 import argparse
 import html
+import re
+from collections import defaultdict
 from datetime import date
 
-from comum import DADOS, RAIZ, ler_json
+from comum import DADOS, RAIZ, ler_json, sem_acento
 
 ESTADOS = {"AL": "Alagoas", "BA": "Bahia", "ES": "Espírito Santo", "MG": "Minas Gerais", "TO": "Tocantins"}
 UF = {"AL": "AL", "BA-N": "BA", "BA-S": "BA", "ES": "ES", "TO": "TO", "MG-N": "MG", "MG-C": "MG", "MG-S": "MG"}
-TOP = 10
-MAX_DIAS = 30  # preço mais velho que isso não entra no ranking
+MAX_DIAS = 30  # preço mais velho que isso não entra
 AVISO_DIAS = 7  # mais velho que isso: a data aparece em laranja
+# Postos em avenida (endereço sem "BR"): BR mais próxima, pela cidade (maiúsculas, sem acento).
+BR_DA_CIDADE = {"VITORIA DA CONQUISTA": "BR 116", "MONTES CLAROS": "BR 135"}
+OUTRAS = "Outras BRs"
+
+
+def br_do_posto(p: dict) -> str | None:
+    """"BR 116", "BR 050"... a partir do endereço; posto em avenida usa a BR da cidade; None se não souber."""
+    m = re.search(r"\bBR[\s-]*(\d{2,3})\b", p.get("rodovia") or "", re.I)
+    if m:
+        return f"BR {int(m.group(1)):03d}"
+    return BR_DA_CIDADE.get(sem_acento(p.get("cidade") or "").upper().strip())
+
+
+def grupos_por_br(postos: list[dict]) -> list[tuple[str, list[dict]]]:
+    """BRs com mais postos primeiro; as de um posto só (e os sem BR) juntas em "Outras BRs" no fim."""
+    por_br: dict[str, list[dict]] = defaultdict(list)
+    for p in postos:
+        br = br_do_posto(p)
+        if br is None:
+            print(f"Aviso: não sei a BR de {p['nome']} ({p.get('cidade')}, {p.get('rodovia')}); vai para '{OUTRAS}'.")
+        por_br[br or OUTRAS].append(p)
+    principais = sorted(((br, ps) for br, ps in por_br.items() if br != OUTRAS and len(ps) > 1), key=lambda g: (-len(g[1]), g[0]))
+    sozinhas = sorted(((br, ps) for br, ps in por_br.items() if br == OUTRAS or len(ps) == 1), key=lambda g: g[0])
+    if principais and len(sozinhas) >= 2:
+        return principais + [(OUTRAS, [p for _, ps in sozinhas for p in ps])]
+    return principais + sozinhas
 
 
 def brl(v) -> str:
@@ -53,16 +82,19 @@ def carregar(nome_snapshot: str | None):
     return dia, snap, por_uf
 
 
-def cartao(uf: str, postos: list[dict], hoje: date) -> str:
-    postos = sorted(postos, key=lambda p: (p["s10"], p["nome"]))[:TOP]
-    if not postos:
-        return ""
+def linhas_do_grupo(titulo: str, postos: list[dict], hoje: date) -> str:
+    postos = sorted(postos, key=lambda p: (p["s10"], p["nome"]))
     menor, maior = postos[0]["s10"], postos[-1]["s10"]
-    linhas = []
+    n = len(postos)
+    faixa = f"R$ {brl(menor)}" if menor == maior else f"de R$ {brl(menor)} a R$ {brl(maior)}"
+    linhas = [
+        f"""<tr class="br"><td colspan="5"><span class="placa">{html.escape(titulo)}</span>"""
+        f"""<small>{n} {'posto' if n == 1 else 'postos'} · {faixa}</small></td></tr>"""
+    ]
     for i, p in enumerate(postos, 1):
         frac = min(1.0, (p["s10"] - menor) / 1.0)
         linhas.append(
-            f"""<tr class="{'top' if i == 1 else ''}">
+            f"""<tr class="{'top' if i == 1 and n > 1 else ''}">
   <td class="pos">{i}</td>
   <td class="posto"><b>{html.escape(p['nome'])}</b><small>{html.escape(p['cidade'])} · {html.escape(p['rodovia'])}</small></td>
   <td class="preco" style="color:{cor(frac)}">R$ {brl(p['s10'])}</td>
@@ -70,12 +102,19 @@ def cartao(uf: str, postos: list[dict], hoje: date) -> str:
   <td class="data{' velho' if velho(p.get('s10Data'), hoje) else ''}">{dia_mes(p.get('s10Data'))}</td>
 </tr>"""
         )
+    return "".join(linhas)
+
+
+def cartao(uf: str, postos: list[dict], hoje: date) -> str:
+    if not postos:
+        return ""
+    grupos = grupos_por_br(postos)
     n = len(postos)
     return f"""<section class="card">
-<header><span class="uf">{uf}</span><h2>{ESTADOS[uf]}</h2><em>{'o mais barato' if n == 1 else f'os {n} mais baratos'}</em></header>
+<header><span class="uf">{uf}</span><h2>{ESTADOS[uf]}</h2><em>{n} {'posto' if n == 1 else 'postos'}</em></header>
 <table>
 <thead><tr><th></th><th>Posto</th><th>Diesel S-10</th><th>S-500</th><th>Preço de</th></tr></thead>
-<tbody>{''.join(linhas)}</tbody>
+<tbody>{''.join(linhas_do_grupo(t, ps, hoje) for t, ps in grupos)}</tbody>
 </table></section>"""
 
 
@@ -101,6 +140,9 @@ th:nth-child(n+3){{text-align:right}}
 td{{padding:11px 14px;border-top:1px solid #e6eee8;vertical-align:middle}}
 tr:nth-child(even) td{{background:#fafcfa}}
 tr.top td{{background:#eafaf0}}
+tr.br td{{background:#dcefe2;border-top:2px solid #b9dcc5;padding:9px 14px}}
+.placa{{display:inline-block;background:#14532d;color:#fff;font-weight:800;font-size:19px;letter-spacing:.5px;border-radius:8px;padding:3px 12px;margin-right:12px}}
+tr.br small{{font-size:16px;color:#3d5a48;font-weight:600}}
 .pos{{width:50px;font-size:24px;text-align:center;font-weight:700;color:#5b6f63}}
 .posto b{{display:block;font-size:21px}} .posto small{{color:#6b7f73;font-size:15px}}
 .preco{{text-align:right;font-size:30px;font-weight:800;white-space:nowrap}}
@@ -111,7 +153,7 @@ footer{{margin-top:22px;color:#cfe9d8;font-size:17px;text-align:center}}
 </style>
 <body>
 <div class="topo"><h1>Diesel <span>S-10</span> mais barato</h1>
-<p>por estado · do mais barato ao mais caro<br><b>Preços de {d.strftime('%d/%m/%Y')}</b></p></div>
+<p>por estado e BR · do mais barato ao mais caro<br><b>Preços de {d.strftime('%d/%m/%Y')}</b></p></div>
 <div class="grade">{cartoes['BA']}{cartoes['MG']}</div>
 <div class="baixo">{cartoes['AL']}{cartoes['ES']}{cartoes['TO']}</div>
 <footer>Rede HG · fonte: mapa “Onde comprar” da Ticketlog · “Preço de” é o dia em que o posto informou o valor (em laranja: mais de 7 dias)</footer>

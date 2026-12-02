@@ -644,3 +644,352 @@
     display: none;
   }
 }
+
+/* ---------- Tabela S-10 (cartaz que vira imagem) ---------- */
+/* O cartaz tem cores fixas, independentes do tema: é o que vai para a imagem. */
+.btn-primario {
+  background: var(--acao);
+  color: var(--acao-ink);
+}
+.btn-primario:hover {
+  background: var(--azul-600);
+}
+.btn-primario:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.girando {
+  animation: girar 0.9s linear infinite;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tabela-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+.tabela-erro {
+  color: var(--ruim);
+  font-weight: 550;
+}
+.tabela-nota {
+  font-size: var(--t-sm);
+}
+.cartaz-moldura {
+  overflow-x: auto;
+  border-radius: 22px;
+}
+.cartaz {
+  container-type: inline-size;
+  padding: 36px;
+  background: #0f2a1d;
+  color: #10241a;
+  font-family: var(--font);
+}
+.cartaz-exportando {
+  width: 1572px;
+}
+.cartaz-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+  color: #fff;
+}
+.cartaz-topo h2 {
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.cartaz-topo h2 span {
+  color: #7be495;
+}
+.cartaz-topo p {
+  font-size: 22px;
+  line-height: 1.35;
+  text-align: right;
+  opacity: 0.9;
+}
+.cartaz-grade,
+.cartaz-baixo {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.cartaz-baixo {
+  margin-top: 24px;
+}
+@container (min-width: 1100px) {
+  .cartaz-grade {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cartaz-baixo {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.cartaz-card {
+  overflow: hidden;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 0.4);
+}
+.cartaz-card > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 22px;
+  background: #17a34a;
+  color: #fff;
+}
+.cartaz-uf {
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: #fff;
+  color: #14803c;
+  font-size: 22px;
+  font-weight: 800;
+}
+.cartaz-card h3 {
+  font-size: 30px;
+  font-weight: 750;
+}
+.cartaz-card > header em {
+  margin-left: auto;
+  font-size: 18px;
+  font-style: normal;
+  opacity: 0.9;
+}
+.cartaz-card table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cartaz-card thead th {
+  padding: 10px 14px;
+  background: #f1f6f2;
+  color: #6b7f73;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cartaz-card thead th:nth-child(n + 3) {
+  text-align: right;
+}
+.cartaz-card td {
+  padding: 11px 14px;
+  border-top: 1px solid #e6eee8;
+  vertical-align: middle;
+}
+.cartaz-card tbody tr:not(.cartaz-br) {
+  cursor: pointer;
+}
+.cartaz-card tr.cartaz-par td {
+  background: #fafcfa;
+}
+.cartaz-card tr.cartaz-top td {
+  background: #eafaf0;
+}
+.cartaz-card tbody tr:not(.cartaz-br):hover td {
+  background: #e3f1e8;
+}
+.cartaz-br th {
+  padding: 9px 14px;
+  border-top: 2px solid #b9dcc5;
+  background: #dcefe2;
+  text-align: left;
+}
+.cartaz-placa {
+  display: inline-block;
+  margin-right: 12px;
+  padding: 3px 12px;
+  border-radius: 8px;
+  background: #14532d;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.cartaz-br small {
+  color: #3d5a48;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cartaz-pos {
+  width: 50px;
+  color: #5b6f63;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+.cartaz-posto button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 21px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.cartaz-posto small {
+  color: #6b7f73;
+  font-size: 15px;
+}
+.cartaz-preco {
+  font-size: 30px;
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
+}
+.cartaz-data {
+  color: #6b7f73;
+  font-size: 16px;
+  line-height: 1.2;
+  text-align: right;
+  white-space: nowrap;
+}
+.cartaz-data small {
+  display: block;
+  color: #8a9a90;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.cartaz-velho {
+  color: #d9730d;
+  font-weight: 700;
+}
+.cartaz-baixo .cartaz-posto button {
+  font-size: 19px;
+  white-space: nowrap;
+}
+.cartaz-baixo .cartaz-card td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.cartaz-baixo .cartaz-posto small {
+  font-size: 14px;
+}
+.cartaz-baixo .cartaz-preco {
+  font-size: 26px;
+}
+.cartaz-rodape {
+  margin-top: 22px;
+  color: #cfe9d8;
+  font-size: 17px;
+  text-align: center;
+}
+/* Telas mais estreitas que a imagem (a imagem sai sempre com 1572px) */
+@container (min-width: 1100px) and (max-width: 1450px) {
+  .cartaz-card td {
+    padding: 9px 10px;
+  }
+  .cartaz-pos {
+    width: 38px;
+    font-size: 19px;
+  }
+  .cartaz-posto button,
+  .cartaz-baixo .cartaz-posto button {
+    font-size: 17px;
+  }
+  .cartaz-posto small,
+  .cartaz-baixo .cartaz-posto small {
+    font-size: 13px;
+  }
+  .cartaz-preco,
+  .cartaz-baixo .cartaz-preco {
+    font-size: 23px;
+  }
+  .cartaz-data {
+    font-size: 14px;
+  }
+  .cartaz-card h3 {
+    font-size: 25px;
+  }
+}
+@container (max-width: 640px) {
+  .cartaz-topo h2 {
+    font-size: 32px;
+  }
+  .cartaz-topo p {
+    font-size: 16px;
+    text-align: left;
+  }
+  .cartaz-card > header {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .cartaz-uf {
+    padding: 2px 8px;
+    font-size: 16px;
+  }
+  .cartaz-card h3 {
+    font-size: 21px;
+  }
+  .cartaz-card > header em {
+    font-size: 14px;
+  }
+  .cartaz-card thead th {
+    padding: 8px 6px;
+    font-size: 11px;
+  }
+  .cartaz-card td,
+  .cartaz-baixo .cartaz-card td {
+    padding: 8px 6px;
+  }
+  .cartaz-br th {
+    padding: 8px 8px;
+  }
+  .cartaz-placa {
+    margin-right: 8px;
+    font-size: 15px;
+  }
+  .cartaz-br small {
+    font-size: 13px;
+  }
+  .cartaz-pos {
+    width: 26px;
+    font-size: 15px;
+  }
+  .cartaz-posto button,
+  .cartaz-baixo .cartaz-posto button {
+    font-size: 15px;
+    white-space: normal;
+  }
+  .cartaz-posto small,
+  .cartaz-baixo .cartaz-posto small {
+    font-size: 12px;
+  }
+  .cartaz-preco,
+  .cartaz-baixo .cartaz-preco {
+    font-size: 18px;
+  }
+  .cartaz-data {
+    font-size: 12px;
+  }
+  .cartaz-data small {
+    font-size: 10px;
+  }
+  .cartaz-rodape {
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .cartaz {
+    padding: 16px;
+  }
+}
