@@ -11,6 +11,18 @@ Site estático: React + Vite + TypeScript. Os dados ficam em arquivos JSON versi
 | `/` Preços atuais | Resumo (menor/maior S-10, média por região, 5 mais baratos), busca, filtro por região e bandeira, ordenação, variação do S-10 contra a atualização anterior. Clicar num posto abre o painel lateral com preços, estatísticas, gráfico e abastecimentos. |
 | `/historico` | Produto e período; resumo (abastecimentos, quantidade, gasto total, preço médio ponderado); gráfico com a média da rede e a faixa de menor/maior preço do dia, mais até 6 postos destacados; tabela de postos ordenável (preço médio, menor, maior, último, variação no período, tendência) com chave para ocultar o posto (a escolha fica salva no navegador); tabela diária estabelecimento × data. |
 | `/comparar` | Dois postos lado a lado: preços, bandeira, histórico e diferenças. Inclui postos que só aparecem no histórico ("fora da tabela de preços"). |
+| `/tabela` Tabela S-10 | Cartaz para os caminhoneiros: por estado e, dentro do estado, por BR, do mais barato ao mais caro, só com o preço do S-10 (sem S-500). O botão "Baixar imagem" gera o PNG (sempre no formato largo, mesmo no celular); a imagem sai sem a coluna "Preço de", que só aparece na página. Regras abaixo. |
+
+### Como a Tabela S-10 escolhe o preço
+
+Código em `src/lib/tabela.ts` (testes em `tests/tabela.test.ts`).
+
+- **Preço mais novo.** Para cada posto, vale o mais recente entre o S-10 da tabela de preços (mapa "Onde comprar" da Ticketlog, com a data em que o posto informou o valor) e o do **último abastecimento de Diesel S-10 Comum** da frota naquele posto (relatórios de abastecimento). No mesmo dia vale o do mapa; preço da tabela sem data (portal/PDF) perde para qualquer abastecimento. A coluna "Preço de" mostra a data e a origem ("mapa" ou "abastec."); em laranja, mais de 7 dias.
+- **Fica de fora** o posto cujo preço escolhido tem mais de 30 dias (a página lista quais), e os postos "fora da tabela" (sem estado nem rodovia).
+- **BR.** Sai do endereço do posto ("BR 116 / KM 484", "ROD BR 116"). Posto em avenida de cidade usa a BR da cidade, pela lista `BR_DA_CIDADE` (hoje: Vitória da Conquista → BR 116; Montes Claros → BR 135). Posto de cidade nova sem BR no endereço cai em "Outras BRs" até a cidade entrar na lista.
+- **Grupos.** As BRs com mais postos vêm primeiro; as BRs com um posto só ficam juntas em "Outras BRs" no fim do estado (se o estado tiver uma BR só, ela mantém o nome).
+
+Por isso, quanto mais em dia estiverem os relatórios de abastecimento importados, mais atual fica a tabela.
 
 Todo o estado de navegação (filtros, produto, período, posto aberto, postos comparados) fica na URL, então qualquer link pode ser compartilhado. O tema claro/escuro é lembrado no navegador.
 
@@ -126,7 +138,7 @@ Cria `public/data/precos/2026-11-20.json` e registra a data em `index.json`. O s
 python scripts/importar_abastecimentos.py scripts/entrada/relatorio.xls
 ```
 
-Acrescenta ao `abastecimentos.json` sem duplicar registros já existentes.
+Acrescenta ao `abastecimentos.json` sem duplicar registros já existentes. O último abastecimento de S-10 de cada posto também alimenta a Tabela S-10 (`/tabela`).
 
 Depois, confira com `npm test` e `npm run build`, e faça commit dos JSON.
 
@@ -142,7 +154,7 @@ Preços e histórico usam nomes diferentes para o mesmo posto ("Ravena" × "POST
 
 O deploy sai da branch `main`. O Vercel detecta o Vite sozinho (`npm run build`, saída `dist/`). O `vercel.json` só redireciona as rotas do site (`/historico`, `/comparar`) para `index.html`, exceto `/data/`, `/brand/` e `/assets/`.
 
-**Atualização automática de quem está com o site aberto.** Uma aba aberta e visível confere a cada 5 minutos (e sempre que a pessoa volta para a aba) se há dados novos: preços, abastecimentos e avisos. Se houver, a tela se atualiza sozinha, sem recarregar a página, sem perder filtros e sem mostrar a tela de carregamento. Uma checagem sem mudança custa só uma resposta "304" do servidor. Quando é publicada uma **versão nova do próprio site**, a aba recarrega sozinha (os filtros, o produto, o período e o posto aberto vivem na URL, então voltam do jeito que estavam); isso não acontece enquanto a pessoa está digitando ou escolhendo algo num campo. Código em `src/lib/data.tsx` e `src/lib/versao.ts`.
+**Atualização automática de quem está com o site aberto.** Uma aba aberta e visível confere a cada 5 minutos (e sempre que a pessoa volta para a aba) se há dados novos: preços e abastecimentos. Se houver, a tela se atualiza sozinha, sem recarregar a página, sem perder filtros e sem mostrar a tela de carregamento. Uma checagem sem mudança custa só uma resposta "304" do servidor. Quando é publicada uma **versão nova do próprio site**, a aba recarrega sozinha (os filtros, o produto, o período e o posto aberto vivem na URL, então voltam do jeito que estavam); isso não acontece enquanto a pessoa está digitando ou escolhendo algo num campo. Código em `src/lib/data.tsx` e `src/lib/versao.ts`.
 
 ## Privacidade
 

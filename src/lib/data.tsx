@@ -14,6 +14,26 @@ async function getTexto(path: string): Promise<string> {
   return res.text();
 }
 
+/** Os estados não são mais subdivididos: MG-N/MG-C/MG-S viram "MG", BA-N/BA-S viram "BA". */
+const ESTADOS: Record<string, { sigla: string; nome: string }> = {
+  "MG-N": { sigla: "MG", nome: "Minas Gerais" },
+  "MG-C": { sigla: "MG", nome: "Minas Gerais" },
+  "MG-S": { sigla: "MG", nome: "Minas Gerais" },
+  "BA-N": { sigla: "BA", nome: "Bahia" },
+  "BA-S": { sigla: "BA", nome: "Bahia" },
+};
+
+export function unirRegioes(snap: SnapshotPrecos): SnapshotPrecos {
+  const porSigla = new Map<string, SnapshotPrecos["regioes"][number]>();
+  for (const r of snap.regioes) {
+    const e = ESTADOS[r.sigla] ?? { sigla: r.sigla, nome: r.nome };
+    const alvo = porSigla.get(e.sigla) ?? { ...r, sigla: e.sigla, nome: e.nome, postos: [] };
+    alvo.postos = [...alvo.postos, ...r.postos];
+    porSigla.set(e.sigla, alvo);
+  }
+  return { ...snap, regioes: [...porSigla.values()] };
+}
+
 export interface Dataset {
   atual: SnapshotPrecos;
   anterior: SnapshotPrecos | null;
@@ -27,21 +47,18 @@ async function carregarDataset(): Promise<{ dataset: Dataset; assinatura: string
   const textoIdx = await getTexto("/data/precos/index.json");
   const datas = [...(JSON.parse(textoIdx) as { snapshots: string[] }).snapshots].sort();
   if (!datas.length) throw new Error("Nenhum snapshot de preços encontrado.");
-  const [textoAtual, textoAnterior, textoAbast, textoAvisos] = await Promise.all([
+  const [textoAtual, textoAnterior, textoAbast] = await Promise.all([
     getTexto(`/data/precos/${datas[datas.length - 1]}.json`),
     datas.length > 1 ? getTexto(`/data/precos/${datas[datas.length - 2]}.json`) : Promise.resolve(""),
     getTexto("/data/abastecimentos.json"),
-    // os avisos são opcionais: sem o arquivo, nenhum posto recebe etiqueta
-    getTexto("/data/avisos.json").catch(() => '{"naoAbastecemos":[]}'),
   ]);
-  const atual = JSON.parse(textoAtual) as SnapshotPrecos;
-  const anterior = textoAnterior ? (JSON.parse(textoAnterior) as SnapshotPrecos) : null;
+  const atual = unirRegioes(JSON.parse(textoAtual) as SnapshotPrecos);
+  const anterior = textoAnterior ? unirRegioes(JSON.parse(textoAnterior) as SnapshotPrecos) : null;
   const abastecimentos = JSON.parse(textoAbast) as DadosAbastecimento;
-  const avisos = JSON.parse(textoAvisos) as { naoAbastecemos: string[] };
-  const postos = montarPostos(atual, anterior, abastecimentos, avisos.naoAbastecemos);
+  const postos = montarPostos(atual, anterior, abastecimentos);
   return {
     dataset: { atual, anterior, abastecimentos, postos, kpis: calcularKpis(postos) },
-    assinatura: [textoIdx, textoAtual, textoAnterior, textoAbast, textoAvisos].join("\u0001"),
+    assinatura: [textoIdx, textoAtual, textoAnterior, textoAbast].join("\u0001"),
   };
 }
 

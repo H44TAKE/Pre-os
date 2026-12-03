@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Ban, Equal } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Equal } from "lucide-react";
 import type { ReactNode } from "react";
 import { fmtDelta } from "../lib/format";
 
@@ -24,20 +24,10 @@ export function BandeiraTag({ bandeira }: { bandeira: string | null }) {
   );
 }
 
-/** Etiqueta de aviso para postos em que a rede não abastece mais. */
-export function AvisoNaoAbastece() {
-  return (
-    <span className="selo-aviso" title="A rede não abastece mais neste posto">
-      <Ban size={12} aria-hidden="true" />
-      Não abastecemos mais
-    </span>
-  );
-}
-
-/** Marca discreta: o S-10 veio da tabela (portal/PDF) e não da leitura da Ticketlog. */
+/** Marca discreta: o S-10 veio da tabela anterior e não da leitura do mapa Ticketlog. */
 export function FonteTabela() {
   return (
-    <span className="fonte-tabela" title="Preço da tabela (portal/PDF): a Ticketlog não tinha um preço recente deste posto">
+    <span className="fonte-tabela" title="Preço anterior da tabela: o mapa Ticketlog não tem preço deste posto">
       tabela
     </span>
   );

@@ -38,6 +38,7 @@ export function Layout() {
             </NavLink>
             <NavLink to="/historico">Histórico</NavLink>
             <NavLink to="/comparar">Comparar postos</NavLink>
+            <NavLink to="/tabela">Tabela S-10</NavLink>
           </nav>
 
           <div className="topbar-meta">
@@ -47,7 +48,7 @@ export function Layout() {
                 Preços de <strong className="num">{fmtDateLong(estado.dataset.atual.atualizadoEm)}</strong>
                 {estado.dataset.atual.ticketlogEm && (
                   <>
-                    {" "}· Ticketlog <strong className="num">{fmtDateLong(estado.dataset.atual.ticketlogEm)}</strong>
+                    {" "}· Mapa Ticketlog
                   </>
                 )}
               </span>

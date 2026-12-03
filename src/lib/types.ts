@@ -63,8 +63,6 @@ export interface Posto {
   deltaS10: number | null;
   histKey: string | null;
   foraDaTabela: boolean;
-  /** a rede não abastece mais neste posto (lista em public/data/avisos.json) */
-  naoAbastece: boolean;
   /** de onde veio o S-10 mostrado; null = da tabela (portal/PDF) */
   s10Fonte: "ticketlog" | null;
   s10Data: string | null;
