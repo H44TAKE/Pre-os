@@ -825,12 +825,32 @@
   font-size: 16px;
   font-weight: 600;
 }
-.cartaz-pos {
-  width: 50px;
-  color: #5b6f63;
-  font-size: 24px;
-  font-weight: 700;
+.cartaz-card th.cartaz-km,
+.cartaz-km {
+  width: 76px;
   text-align: center;
+}
+td.cartaz-km {
+  color: #3d5a48;
+  font-size: 19px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cartaz-selo {
+  display: block;
+  color: #14803c;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cartaz-legenda-barato {
+  padding: 1px 10px;
+  border-radius: 6px;
+  background: #eafaf0;
+  color: #14803c;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .cartaz-posto button {
   display: block;
@@ -898,9 +918,11 @@
   .cartaz-card td {
     padding: 9px 10px;
   }
-  .cartaz-pos {
-    width: 38px;
-    font-size: 19px;
+  .cartaz-km {
+    width: 62px;
+  }
+  td.cartaz-km {
+    font-size: 16px;
   }
   .cartaz-posto button,
   .cartaz-baixo .cartaz-posto button {
@@ -961,9 +983,14 @@
   .cartaz-br small {
     font-size: 13px;
   }
-  .cartaz-pos {
-    width: 26px;
-    font-size: 15px;
+  .cartaz-km {
+    width: 44px;
+  }
+  td.cartaz-km {
+    font-size: 13px;
+  }
+  .cartaz-selo {
+    font-size: 9px;
   }
   .cartaz-posto button,
   .cartaz-baixo .cartaz-posto button {

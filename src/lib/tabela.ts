@@ -1,5 +1,5 @@
 /**
- * Tabela do S-10 para os caminhoneiros: por estado e, dentro do estado, por BR, do mais barato ao mais caro.
+ * Tabela do S-10 para os caminhoneiros: por estado e, dentro do estado, por BR, na ordem do km da rodovia.
  *
  * O preço de cada posto é o mais novo entre:
  *  - o da tabela de preços (mapa "Onde comprar" da Ticketlog, com a data em que o posto informou o valor), e
@@ -14,10 +14,13 @@ export const SERVICO_S10 = "DIESEL S-10 COMUM";
 export const MAX_DIAS = 30;
 /** Mais velho que isso: a data aparece em destaque. */
 export const AVISO_DIAS = 7;
-/** Postos em avenida (endereço sem "BR"): BR mais próxima, pela cidade (maiúsculas, sem acento). */
-export const BR_DA_CIDADE: Record<string, string> = {
-  "VITORIA DA CONQUISTA": "BR 116",
-  "MONTES CLAROS": "BR 135",
+/**
+ * Postos em avenida (endereço sem "BR"), pela cidade (maiúsculas, sem acento): a BR mais próxima e o km em que
+ * ela passa pela cidade (o do nosso posto que fica na BR ali), para o posto entrar na ordem do km.
+ */
+export const BR_DA_CIDADE: Record<string, { br: string; km: number }> = {
+  "VITORIA DA CONQUISTA": { br: "BR 116", km: 835 }, // altura do São Marcos
+  "MONTES CLAROS": { br: "BR 135", km: 385.5 }, // altura do MOC 135
 };
 export const OUTRAS = "Outras BRs";
 const NOMES_ESTADOS: Record<string, string> = { AL: "Alagoas", BA: "Bahia", ES: "Espírito Santo", MG: "Minas Gerais", TO: "Tocantins" };
@@ -30,7 +33,13 @@ export interface PrecoDatado {
   data: string | null;
   fonte: FontePreco;
 }
-export interface LinhaTabela extends PrecoDatado {
+/** Onde o posto fica: BR e km. kmAproximado = posto em avenida, na altura em que a BR passa pela cidade. */
+export interface LocalNaBR {
+  br: string | null;
+  km: number | null;
+  kmAproximado: boolean;
+}
+export interface LinhaTabela extends PrecoDatado, LocalNaBR {
   posto: Posto;
 }
 export interface GrupoBR {
@@ -59,11 +68,35 @@ export function diasEntre(de: string, ate: string): number {
   return Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000);
 }
 
-/** "BR 116", "BR 050"... a partir do endereço; posto em avenida usa a BR da cidade; null se não souber. */
+/**
+ * BR ("BR 116", "BR 050"...) e km a partir do endereço ("BR 116 / KM 484", "BR 116 / 290", "BR 135 / KM 385,5").
+ * Posto em avenida usa a BR da cidade e o km aproximado dela; sem BR conhecida, tudo null.
+ */
+export function localNaBR(p: Pick<Posto, "rodovia" | "cidade">): LocalNaBR {
+  const rodovia = p.rodovia ?? "";
+  const m = /\bBR[\s-]*(\d{2,3})\b/i.exec(rodovia);
+  if (m) {
+    const k = /\bKM\s*(\d+(?:[.,]\d+)?)/i.exec(rodovia) ?? /\/\s*(\d+(?:[.,]\d+)?)\s*$/.exec(rodovia);
+    return { br: `BR ${m[1].padStart(3, "0")}`, km: k ? Number(k[1].replace(",", ".")) : null, kmAproximado: false };
+  }
+  const daCidade = BR_DA_CIDADE[accentFold(p.cidade ?? "").toUpperCase().trim()];
+  return daCidade ? { br: daCidade.br, km: daCidade.km, kmAproximado: true } : { br: null, km: null, kmAproximado: false };
+}
+
+/** Só a BR (veja localNaBR). */
 export function brDoPosto(p: Pick<Posto, "rodovia" | "cidade">): string | null {
-  const m = /\bBR[\s-]*(\d{2,3})\b/i.exec(p.rodovia ?? "");
-  if (m) return `BR ${m[1].padStart(3, "0")}`;
-  return BR_DA_CIDADE[accentFold(p.cidade ?? "").toUpperCase().trim()] ?? null;
+  return localNaBR(p).br;
+}
+
+/** "154", "385,5"; o aproximado ganha "≈" na frente; sem km, "—". */
+export function fmtKm(l: Pick<LocalNaBR, "km" | "kmAproximado">): string {
+  if (l.km === null) return "—";
+  return `${l.kmAproximado ? "≈" : ""}${l.km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`;
+}
+
+/** Ordem dentro de uma BR: pelo km (sem km vai para o fim); no mesmo km, o mais barato primeiro. */
+function porKm(a: LinhaTabela, b: LinhaTabela): number {
+  return (a.km ?? Infinity) - (b.km ?? Infinity) || a.s10 - b.s10 || a.posto.nome.localeCompare(b.posto.nome, "pt-BR");
 }
 
 /** Último abastecimento de S-10 Comum de cada posto do histórico (chave = estabKey). */
@@ -87,11 +120,14 @@ export function precoMaisRecente(p: Pick<Posto, "s10" | "s10Data" | "s10Fonte">,
   return doAbast.data! > daTabela.data ? doAbast : daTabela;
 }
 
-/** BRs com mais postos primeiro; as de um posto só (e os sem BR) juntas em "Outras BRs" no fim. */
+/**
+ * BRs com mais postos primeiro; as de um posto só (e os sem BR) juntas em "Outras BRs" no fim.
+ * Dentro de cada BR, os postos seguem o km; em "Outras BRs", a BR e depois o km.
+ */
 export function agruparPorBR(linhas: LinhaTabela[]): GrupoBR[] {
   const porBR = new Map<string, LinhaTabela[]>();
   for (const l of linhas) {
-    const br = brDoPosto(l.posto) ?? OUTRAS;
+    const br = l.br ?? OUTRAS;
     porBR.set(br, [...(porBR.get(br) ?? []), l]);
   }
   const porTitulo = (a: [string, LinhaTabela[]], b: [string, LinhaTabela[]]) => a[0].localeCompare(b[0], "pt-BR");
@@ -99,8 +135,9 @@ export function agruparPorBR(linhas: LinhaTabela[]): GrupoBR[] {
   const sozinhas = [...porBR].filter(([br, ls]) => br === OUTRAS || ls.length === 1).sort(porTitulo);
   const grupos = principais.length && sozinhas.length >= 2 ? [...principais, [OUTRAS, sozinhas.flatMap(([, ls]) => ls)] as [string, LinhaTabela[]]] : [...principais, ...sozinhas];
   return grupos.map(([titulo, ls]) => {
-    const ordenadas = [...ls].sort((a, b) => a.s10 - b.s10 || a.posto.nome.localeCompare(b.posto.nome, "pt-BR"));
-    return { titulo, linhas: ordenadas, menor: ordenadas[0].s10, maior: ordenadas[ordenadas.length - 1].s10 };
+    const ordenadas = [...ls].sort((a, b) => (titulo === OUTRAS ? (a.br ?? "~").localeCompare(b.br ?? "~", "pt-BR") : 0) || porKm(a, b));
+    const precos = ordenadas.map((l) => l.s10);
+    return { titulo, linhas: ordenadas, menor: Math.min(...precos), maior: Math.max(...precos) };
   });
 }
 
@@ -121,8 +158,9 @@ export function montarTabela(postos: Posto[], rows: Abastecimento[], atualizadoE
       foraPorIdade.push(p.nome);
       continue;
     }
-    if (!brDoPosto(p)) semBR.push(p.nome);
-    porEstado.set(p.regiaoSigla, [...(porEstado.get(p.regiaoSigla) ?? []), { ...preco, posto: p }]);
+    const local = localNaBR(p);
+    if (!local.br) semBR.push(p.nome);
+    porEstado.set(p.regiaoSigla, [...(porEstado.get(p.regiaoSigla) ?? []), { ...preco, ...local, posto: p }]);
   }
 
   const estados = [...porEstado]

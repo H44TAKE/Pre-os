@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { montarPostos } from "../src/lib/aggregate";
 import { unirRegioes } from "../src/lib/data";
-import { agruparPorBR, brDoPosto, montarTabela, OUTRAS, precoMaisRecente, SERVICO_S10, ultimosAbastecimentosS10, type LinhaTabela } from "../src/lib/tabela";
+import { agruparPorBR, brDoPosto, fmtKm, localNaBR, montarTabela, OUTRAS, precoMaisRecente, SERVICO_S10, ultimosAbastecimentosS10, type LinhaTabela } from "../src/lib/tabela";
 import type { Abastecimento, DadosAbastecimento, Posto, SnapshotPrecos } from "../src/lib/types";
 
 const ler = <T,>(p: string): T => JSON.parse(readFileSync(new URL(`../public/data/${p}`, import.meta.url), "utf8"));
@@ -27,6 +27,24 @@ describe("brDoPosto", () => {
     expect(brDoPosto({ rodovia: "Av. Anel do Contorno / N°1000", cidade: "Vitória da Conquista" })).toBe("BR 116");
     expect(brDoPosto({ rodovia: "Av. Dr. Mário Tourinho / KM 13", cidade: "Montes Claros" })).toBe("BR 135");
     expect(brDoPosto({ rodovia: "Rua Qualquer", cidade: "Outra Cidade" })).toBeNull();
+  });
+});
+
+describe("localNaBR", () => {
+  it("lê o km do endereço, com vírgula e sem a palavra KM", () => {
+    expect(localNaBR({ rodovia: "BR 116 / KM 484", cidade: "X" })).toEqual({ br: "BR 116", km: 484, kmAproximado: false });
+    expect(localNaBR({ rodovia: "BR 135 / KM 385,5", cidade: "X" }).km).toBe(385.5);
+    expect(localNaBR({ rodovia: "BR 116 / 290", cidade: "X" }).km).toBe(290);
+    expect(localNaBR({ rodovia: "BR 381 (Fernão Dias) / KM 816", cidade: "X" }).km).toBe(816);
+    expect(localNaBR({ rodovia: "ROD BR 116", cidade: "X" })).toEqual({ br: "BR 116", km: null, kmAproximado: false });
+  });
+  it("posto em avenida fica na altura da BR na cidade (o km da avenida não conta)", () => {
+    expect(localNaBR({ rodovia: "Av. Dr. Mário Tourinho / KM 13", cidade: "Montes Claros" })).toEqual({ br: "BR 135", km: 385.5, kmAproximado: true });
+    expect(localNaBR({ rodovia: "Av. Anel do Contorno / N°1000", cidade: "Vitória da Conquista" })).toEqual({ br: "BR 116", km: 835, kmAproximado: true });
+    expect(localNaBR({ rodovia: "Rua Qualquer", cidade: "Outra Cidade" })).toEqual({ br: null, km: null, kmAproximado: false });
+  });
+  it("mostra o km", () => {
+    expect([fmtKm({ km: 154, kmAproximado: false }), fmtKm({ km: 385.5, kmAproximado: false }), fmtKm({ km: 835, kmAproximado: true }), fmtKm({ km: null, kmAproximado: false })]).toEqual(["154", "385,5", "≈835", "—"]);
   });
 });
 
@@ -66,16 +84,26 @@ describe("ultimosAbastecimentosS10", () => {
 });
 
 describe("agruparPorBR", () => {
-  const linha = (nome: string, s10: number, rodovia: string, cidade = "X"): LinhaTabela => ({ s10, data: "2026-11-28", fonte: "mapa", posto: posto(nome, { rodovia, cidade }) });
+  const linha = (nome: string, s10: number, rodovia: string, cidade = "X"): LinhaTabela => ({ s10, data: "2026-11-28", fonte: "mapa", ...localNaBR({ rodovia, cidade }), posto: posto(nome, { rodovia, cidade }) });
   it("ordena as BRs pelo número de postos e junta as de um posto só em 'Outras BRs'", () => {
     const g = agruparPorBR([
-      linha("A", 6.5, "BR 116"), linha("B", 6.2, "BR 116"), linha("C", 6.3, "BR 101"), linha("D", 6.4, "BR 101"), linha("E", 6.1, "BR 116"),
-      linha("F", 6.9, "BR 242"), linha("G", 6.6, "BR 324"),
+      linha("A", 6.5, "BR 116 / KM 530"), linha("B", 6.2, "BR 116 / KM 154"), linha("C", 6.3, "BR 101 / KM 294"), linha("D", 6.4, "BR 101 / KM 179"),
+      linha("E", 6.1, "BR 116 / KM 443"), linha("F", 6.9, "BR 324 / KM 12"), linha("G", 6.6, "BR 242 / KM 740"),
     ]);
     expect(g.map((x) => x.titulo)).toEqual(["BR 116", "BR 101", OUTRAS]);
-    expect(g[0].linhas.map((l) => l.posto.nome)).toEqual(["E", "B", "A"]);
-    expect(g[2].linhas.map((l) => l.posto.nome)).toEqual(["G", "F"]);
     expect([g[0].menor, g[0].maior]).toEqual([6.1, 6.5]);
+  });
+  it("dentro da BR, segue o km (não o preço); sem km vai para o fim", () => {
+    const g = agruparPorBR([linha("A", 6.5, "BR 116 / KM 530"), linha("Sem km", 6.0, "ROD BR 116"), linha("B", 6.9, "BR 116 / KM 154"), linha("E", 6.1, "BR 116 / KM 443")]);
+    expect(g[0].linhas.map((l) => l.posto.nome)).toEqual(["B", "E", "A", "Sem km"]);
+  });
+  it("posto em avenida entra na altura da BR na cidade", () => {
+    const g = agruparPorBR([linha("MOC 135", 6.78, "BR 135 / KM 385,5"), linha("Flash", 6.68, "BR 135 / KM 642"), linha("MOC", 6.7, "Av. Dr. Mário Tourinho / KM 13", "Montes Claros"), linha("Papa", 6.6, "BR 135 / KM 100")]);
+    expect(g[0].linhas.map((l) => l.posto.nome)).toEqual(["Papa", "MOC", "MOC 135", "Flash"]);
+  });
+  it("em 'Outras BRs', vai pela BR e depois pelo km", () => {
+    const g = agruparPorBR([linha("A", 6.5, "BR 116 / KM 1"), linha("B", 6.2, "BR 116 / KM 2"), linha("F", 6.9, "BR 324 / KM 12"), linha("G", 6.6, "BR 242 / KM 740")]);
+    expect(g[1].linhas.map((l) => l.posto.nome)).toEqual(["G", "F"]);
   });
   it("estado com uma BR só de um posto mantém o nome da BR", () => {
     expect(agruparPorBR([linha("A", 6.88, "BR 101")]).map((x) => x.titulo)).toEqual(["BR 101"]);
@@ -113,7 +141,18 @@ describe("dados reais", () => {
   it("todo posto tem BR (nenhum cai em 'Outras BRs' por falta de BR)", () => {
     expect(t.semBR).toEqual([]);
   });
-  it("cada grupo vai do mais barato ao mais caro", () => {
-    for (const e of t.estados) for (const g of e.grupos) expect(g.linhas.map((l) => l.s10)).toEqual([...g.linhas.map((l) => l.s10)].sort((a, b) => a - b));
+  it("cada BR segue o km, e o menor e o maior preço do grupo batem com as linhas", () => {
+    for (const e of t.estados)
+      for (const g of e.grupos) {
+        if (g.titulo !== OUTRAS) {
+          const kms = g.linhas.map((l) => l.km ?? Infinity);
+          expect(kms).toEqual([...kms].sort((a, b) => a - b));
+        }
+        expect([g.menor, g.maior]).toEqual([Math.min(...g.linhas.map((l) => l.s10)), Math.max(...g.linhas.map((l) => l.s10))]);
+      }
+  });
+  it("todo posto na BR tem km (só o Euclides da Cunha, sem km no endereço, fica sem)", () => {
+    const semKm = t.estados.flatMap((e) => e.grupos.flatMap((g) => g.linhas.filter((l) => l.km === null).map((l) => l.posto.nome)));
+    expect(semKm.filter((n) => !/euclides/i.test(n))).toEqual([]);
   });
 });

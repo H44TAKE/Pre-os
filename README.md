@@ -11,7 +11,7 @@ Site estático: React + Vite + TypeScript. Os dados ficam em arquivos JSON versi
 | `/` Preços atuais | Resumo (menor/maior S-10, média por região, 5 mais baratos), busca, filtro por região e bandeira, ordenação, variação do S-10 contra a atualização anterior. Clicar num posto abre o painel lateral com preços, estatísticas, gráfico e abastecimentos. |
 | `/historico` | Produto e período; resumo (abastecimentos, quantidade, gasto total, preço médio ponderado); gráfico com a média da rede e a faixa de menor/maior preço do dia, mais até 6 postos destacados; tabela de postos ordenável (preço médio, menor, maior, último, variação no período, tendência) com chave para ocultar o posto (a escolha fica salva no navegador); tabela diária estabelecimento × data. |
 | `/comparar` | Dois postos lado a lado: preços, bandeira, histórico e diferenças. Inclui postos que só aparecem no histórico ("fora da tabela de preços"). |
-| `/tabela` Tabela S-10 | Cartaz para os caminhoneiros: por estado e, dentro do estado, por BR, do mais barato ao mais caro, só com o preço do S-10 (sem S-500). O botão "Baixar imagem" gera o PNG (sempre no formato largo, mesmo no celular); a imagem sai sem a coluna "Preço de", que só aparece na página. Regras abaixo. |
+| `/tabela` Tabela S-10 | Cartaz para os caminhoneiros: por estado e, dentro do estado, por BR, na ordem do km da rodovia, só com o preço do S-10 (sem S-500); o mais barato de cada BR fica em verde, com a etiqueta "mais barato". O botão "Baixar imagem" gera o PNG (sempre no formato largo, mesmo no celular); a imagem sai sem a coluna "Preço de", que só aparece na página. O botão "Baixar planilha (Excel)" gera um .xlsx (código em `src/lib/planilha.ts`) com a aba "Tabela S-10" (todos os postos em tabela do Excel, com filtro em todas as colunas, e um gráfico do preço por posto que acompanha o filtro) e a aba "Resumo" (menor, média e maior por estado e por BR, com gráficos). Regras abaixo. |
 
 ### Como a Tabela S-10 escolhe o preço
 
@@ -19,8 +19,9 @@ Código em `src/lib/tabela.ts` (testes em `tests/tabela.test.ts`).
 
 - **Preço mais novo.** Para cada posto, vale o mais recente entre o S-10 da tabela de preços (mapa "Onde comprar" da Ticketlog, com a data em que o posto informou o valor) e o do **último abastecimento de Diesel S-10 Comum** da frota naquele posto (relatórios de abastecimento). No mesmo dia vale o do mapa; preço da tabela sem data (portal/PDF) perde para qualquer abastecimento. A coluna "Preço de" mostra a data e a origem ("mapa" ou "abastec."); em laranja, mais de 7 dias.
 - **Fica de fora** o posto cujo preço escolhido tem mais de 30 dias (a página lista quais), e os postos "fora da tabela" (sem estado nem rodovia).
-- **BR.** Sai do endereço do posto ("BR 116 / KM 484", "ROD BR 116"). Posto em avenida de cidade usa a BR da cidade, pela lista `BR_DA_CIDADE` (hoje: Vitória da Conquista → BR 116; Montes Claros → BR 135). Posto de cidade nova sem BR no endereço cai em "Outras BRs" até a cidade entrar na lista.
+- **BR e km.** Saem do endereço do posto ("BR 116 / KM 484", "BR 135 / KM 385,5", "BR 116 / 290", "ROD BR 116" = sem km). Posto em avenida de cidade usa a BR da cidade e o km em que ela passa pela cidade, pela lista `BR_DA_CIDADE` (hoje: Vitória da Conquista → BR 116, km 835; Montes Claros → BR 135, km 385,5); na tabela o km aparece com "≈". Posto de cidade nova sem BR no endereço cai em "Outras BRs" até a cidade entrar na lista.
 - **Grupos.** As BRs com mais postos vêm primeiro; as BRs com um posto só ficam juntas em "Outras BRs" no fim do estado (se o estado tiver uma BR só, ela mantém o nome).
+- **Ordem.** Dentro de cada BR, os postos seguem o km (sem km, no fim; no mesmo km, o mais barato primeiro). Em "Outras BRs", pela BR e depois pelo km.
 
 Por isso, quanto mais em dia estiverem os relatórios de abastecimento importados, mais atual fica a tabela.
 

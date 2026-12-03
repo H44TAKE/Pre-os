@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Download, LoaderCircle } from "lucide-react";
+import { Download, FileSpreadsheet, LoaderCircle } from "lucide-react";
 import { useDataset } from "../lib/data";
 import { fmtDateLong, fmtDateShort, fmtNum, plural } from "../lib/format";
-import { AVISO_DIAS, corDoPreco, diasEntre, MAX_DIAS, montarTabela, type EstadoTabela, type FontePreco } from "../lib/tabela";
+import { AVISO_DIAS, corDoPreco, diasEntre, fmtKm, MAX_DIAS, montarTabela, type EstadoTabela, type FontePreco } from "../lib/tabela";
 import { useParams2 } from "../hooks/useParam";
 import { PageHead } from "../components/ui";
 
@@ -26,8 +26,8 @@ function CartaoEstado({ estado, referencia, comData }: { estado: EstadoTabela; r
       <table>
         <thead>
           <tr>
-            <th scope="col">
-              <span className="visually-hidden">Posição</span>
+            <th scope="col" className="cartaz-km">
+              km
             </th>
             <th scope="col">Posto</th>
             <th scope="col">Diesel S-10</th>
@@ -59,10 +59,13 @@ function GrupoLinhas({ grupo, referencia, comData, abrir }: { grupo: EstadoTabel
       </tr>
       {grupo.linhas.map((l, i) => {
         const velho = l.data !== null && diasEntre(l.data, referencia) > AVISO_DIAS;
-        const classes = [i === 0 && n > 1 ? "cartaz-top" : "", i % 2 === 1 ? "cartaz-par" : ""].filter(Boolean).join(" ");
+        const maisBarato = n > 1 && l.s10 === grupo.menor && grupo.menor !== grupo.maior;
+        const classes = [maisBarato ? "cartaz-top" : "", i % 2 === 1 ? "cartaz-par" : ""].filter(Boolean).join(" ");
         return (
           <tr key={l.posto.id} className={classes || undefined} onClick={() => abrir(l.posto.id)}>
-            <td className="cartaz-pos">{i + 1}</td>
+            <td className="cartaz-km num" title={l.kmAproximado ? `Posto em avenida: na altura do km ${fmtKm({ km: l.km, kmAproximado: false })} da ${l.br}` : undefined}>
+              {fmtKm(l)}
+            </td>
             <td className="cartaz-posto">
               <button type="button" onClick={(e) => { e.stopPropagation(); abrir(l.posto.id); }} aria-label={`Ver detalhes de ${l.posto.nome}`}>
                 {l.posto.nome}
@@ -73,6 +76,7 @@ function GrupoLinhas({ grupo, referencia, comData, abrir }: { grupo: EstadoTabel
             </td>
             <td className="cartaz-preco num" style={{ color: corDoPreco(l.s10, grupo.menor) }}>
               R$ {fmtNum(l.s10)}
+              {maisBarato && <small className="cartaz-selo">mais barato</small>}
             </td>
             {comData && (
               <td className={`cartaz-data num${velho ? " cartaz-velho" : ""}`} title={TITULO_FONTE[l.fonte]}>
@@ -92,10 +96,31 @@ export function TabelaPage() {
   const tabela = useMemo(() => montarTabela(postos, abastecimentos.rows, atual.atualizadoEm), [postos, abastecimentos, atual]);
   const cartaz = useRef<HTMLDivElement>(null);
   const [exportando, setExportando] = useState(false);
+  const [gerandoPlanilha, setGerandoPlanilha] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const grandes = tabela.estados.filter((e) => e.total >= 3);
   const pequenos = tabela.estados.filter((e) => e.total < 3);
+
+  async function baixarPlanilha() {
+    if (gerandoPlanilha) return;
+    setErro(null);
+    setGerandoPlanilha(true);
+    try {
+      const { montarPlanilha } = await import("../lib/planilha");
+      const blob = new Blob([montarPlanilha(tabela) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tabela-diesel-s10-${tabela.referencia}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setErro("Não foi possível gerar a planilha. Tente de novo.");
+    } finally {
+      setGerandoPlanilha(false);
+    }
+  }
 
   async function baixarImagem() {
     const el = cartaz.current;
@@ -122,14 +147,19 @@ export function TabelaPage() {
   return (
     <>
       <PageHead titulo="Tabela S-10">
-        Por estado e BR, do mais barato ao mais caro. Cada posto mostra o preço mais recente: o do mapa “Onde comprar” da Ticketlog ou o do último
-        abastecimento da frota, o que for mais novo. A imagem baixada sai sem a coluna “Preço de”.
+        Por estado e BR, na ordem do km da rodovia; o mais barato de cada BR fica em verde. Cada posto mostra o preço mais recente: o do mapa “Onde
+        comprar” da Ticketlog ou o do último abastecimento da frota, o que for mais novo. A imagem baixada sai sem a coluna “Preço de”; a planilha
+        traz tudo, com filtros e gráficos.
       </PageHead>
 
       <div className="tabela-acoes">
         <button type="button" className="btn btn-primario" onClick={baixarImagem} disabled={exportando}>
           {exportando ? <LoaderCircle size={16} className="girando" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
           {exportando ? "Gerando imagem…" : "Baixar imagem"}
+        </button>
+        <button type="button" className="btn" onClick={baixarPlanilha} disabled={gerandoPlanilha}>
+          {gerandoPlanilha ? <LoaderCircle size={16} className="girando" aria-hidden="true" /> : <FileSpreadsheet size={16} aria-hidden="true" />}
+          {gerandoPlanilha ? "Gerando planilha…" : "Baixar planilha (Excel)"}
         </button>
         {erro && (
           <span className="tabela-erro" role="alert">
@@ -150,7 +180,7 @@ export function TabelaPage() {
               Diesel <span>S-10</span> mais barato
             </h2>
             <p>
-              por estado e BR · do mais barato ao mais caro
+              por estado e BR · na ordem do km · <span className="cartaz-legenda-barato">mais barato da BR</span>
               <br />
               <b>Preços de {fmtDateLong(tabela.referencia)}</b>
             </p>
@@ -169,11 +199,14 @@ export function TabelaPage() {
           )}
           <footer className="cartaz-rodape">
             {exportando ? (
-              <>Rede HG · preço mais recente de cada posto: o do mapa “Onde comprar” da Ticketlog ou o do último abastecimento da frota</>
+              <>
+                Rede HG · preço mais recente de cada posto: o do mapa “Onde comprar” da Ticketlog ou o do último abastecimento da frota · ≈ = posto em
+                avenida, na altura da BR na cidade
+              </>
             ) : (
               <>
                 Rede HG · “Preço de” é o dia do preço mais recente: <b>mapa</b> = informado pelo posto no mapa “Onde comprar” da Ticketlog; <b>abastec.</b> =
-                último abastecimento da frota · em laranja: mais de {AVISO_DIAS} dias
+                último abastecimento da frota · em laranja: mais de {AVISO_DIAS} dias · ≈ = posto em avenida, na altura da BR na cidade
               </>
             )}
           </footer>
