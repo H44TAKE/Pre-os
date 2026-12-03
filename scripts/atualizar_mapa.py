@@ -313,7 +313,7 @@ def ler_cidades(mapa, janela: Janela) -> str:
         texto = msg.text
         if "cidades..." in texto:
             andamento["cidades"] = texto.split(" ")[0]
-        elif texto.startswith(("Falhou em", "Esta não é a página", "O mapa não está logado", "Copiado:")):
+        elif texto.startswith(("Falhou em", "Lista incompleta", "Esta não é a página", "O mapa não está logado", "Copiado:")):
             log("  mapa: " + texto)
 
     mapa.on("console", no_console)

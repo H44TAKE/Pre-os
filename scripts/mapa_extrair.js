@@ -26,15 +26,23 @@
   let feitas = 0;
   for (const [uf, cidade] of CIDADES) {
     try {
-      let achou = 0;
-      // às vezes o mapa devolve a lista sem preços; repete a busca da cidade até 3 vezes
-      for (let tentativa = 0; tentativa < 3 && !achou; tentativa++) {
+      let completa = false;
+      // às vezes o mapa devolve a lista sem preços, ou para de carregar no meio; repete a cidade até 3 vezes
+      for (let tentativa = 0; tentativa < 3 && !completa; tentativa++) {
         $("#ufBairro").val(uf); $("#cidadeBairro").val(cidade); $("#geom-bairro").val("");
         const antes = linhas().map((l) => l.innerText).join("|");
         clickBuscarBairro();
         for (let t = 0; t < 40; t++) { await espera(500); const lis = linhas(); if ((lis.length > 0 && lis.map((l) => l.innerText).join("|") !== antes) || contagem() === 0) break; }
-        const total = contagem(); let ultimo = -1, tent = 0;
-        for (let t = 0; t < 30; t++) { const n = linhas().length; if (total !== null && n >= total) break; if (n === ultimo) { if (++tent >= 3) break; } else tent = 0; ultimo = n; const r = rolavel(); if (r) r.scrollTop = r.scrollHeight; await espera(700); }
+        // a lista chega aos poucos (uns 20 por vez), conforme rola: rola até bater com o total e parar de crescer
+        let total = null, ultimo = -1, parado = 0;
+        for (let t = 0; t < 80; t++) {
+          const n = linhas().length; total = contagem();
+          parado = n === ultimo ? parado + 1 : 0; ultimo = n;
+          if ((total !== null && n >= total && parado >= 1) || parado >= 8) break;
+          const r = rolavel(); if (r) r.scrollTop = r.scrollHeight;
+          await espera(700);
+        }
+        let achou = 0;
         for (const li of linhas()) {
           const n = li.querySelector(".geo-lista-nome"); const e = li.querySelector(".geo-lista-end");
           const d = li.querySelector(".div_combustivel_" + COD_S10);
@@ -46,8 +54,10 @@
           const chave = [uf, cidade, nome, e ? e.textContent : ""].join("|");
           if (!saida.has(chave)) saida.set(chave, [uf + " " + cidade, nome, v.textContent, (dt[0] || "") + " " + (dt[1] || "")].join(";"));
         }
-        if (!achou) await espera(2000);
+        completa = total === 0 || (achou > 0 && (total === null || linhas().length >= total));
+        if (!completa) await espera(2000);
       }
+      if (!completa) console.warn(`Lista incompleta em ${uf} ${cidade}: ${linhas().length} de ${contagem()} postos.`);
     } catch (err) { console.warn("Falhou em " + uf + " " + cidade + ": " + err.message); }
     feitas++;
     if (feitas % 5 === 0) console.log(`${feitas}/${CIDADES.length} cidades...`);
