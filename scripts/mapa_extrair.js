@@ -3,8 +3,8 @@
 // Como usar (leva uns 3 a 5 minutos, com você logado na Ticketlog):
 //   1. No Sou Log+ (plataforma.ticketlog.com.br), clique em "Pesquisar Postos". O mapa abre numa aba nova; o
 //      endereço dele precisa ter "appOrigem=sou-log-plus" e o topo mostra "REDE HG TRANSPORTADORA".
-//   2. No mapa, clique em "Bairro", escolha qualquer estado/cidade e "Buscar". Depois, em "Selecionar
-//      combustíveis", marque "Diesel S-10 Comum" (no máximo 3 por vez) e confirme em "Selecionar".
+//   2. No mapa, clique em "Bairro", escolha qualquer estado/cidade e "Buscar". Não precisa escolher combustível:
+//      o preço do S-10 vem na lista mesmo sem marcá-lo.
 //   3. Aperte F12, vá em "Console", cole este arquivo inteiro e aperte Enter. Ele percorre as cidades, uma por vez.
 //   4. Quando aparecer "Copiado: N postos", abra um arquivo novo, cole (Ctrl+V) e salve como
 //      scripts/entrada/mapa.csv. Depois: python scripts/importar_precos_mapa.py scripts/entrada/mapa.csv

@@ -15,15 +15,19 @@ Regras:
     mais velhos que N dias são ignorados e o posto mantém o que tinha. O relatório sempre lista os preços com mais
     de 7 dias, para você ver o que está defasado.
   - O preço precisa ser plausível (R$ 5,00 a R$ 11,00). Nomes que não casam sozinhos: scripts/apelidos_ticketlog.json.
-  - Postos que o mapa tem e a tabela não (os "fora da tabela") entram em "extras".
+  - O mapa às vezes lista TODOS os postos das nossas cidades (centenas), não só os da rede. Por isso só entram as
+    linhas dos postos da tabela (mesmo nome, estado e cidade) e as dos postos do histórico de abastecimentos que
+    não estão na tabela (esses viram "extras", que o site mostra nos postos "fora da tabela"). O resto é descartado.
 """
 import argparse
 import re
 import sys
+from collections import Counter
 from datetime import date, datetime
 
-from comum import DADOS, RAIZ, gravar_json, ler_json, limpar, numero
-from importar_precos_ticketlog import motivo_descarte, sobrepor
+from atualizar_precos_portal import normalizar
+from comum import DADOS, RAIZ, gravar_json, ler_json, limpar, numero, sem_acento
+from importar_precos_ticketlog import UF_DA_REGIAO, motivo_descarte, sobrepor
 
 ARQ_APELIDOS = RAIZ / "scripts" / "apelidos_ticketlog.json"
 AVISO_IDADE_DIAS = 7
@@ -45,6 +49,40 @@ def ler_linhas(texto: str) -> list[dict]:
     return linhas
 
 
+def mesma_cidade(s: str | None) -> str:
+    """Cidade comparável: sem acento, maiúsculas, "Gov." = "Governador", só letras e números."""
+    s = re.sub(r"\bGOV\b\.?", "GOVERNADOR", sem_acento(s or "").upper())
+    return re.sub(r"[^A-Z0-9]+", " ", s).strip()
+
+
+def so_os_nossos(linhas: list[dict], base: dict, apelidos: dict, nomes_historico: set[str]) -> list[dict]:
+    """Das linhas do mapa, fica só com as dos nossos postos (na ordem em que vieram):
+      - posto da tabela: mesmo nome, mesmo estado e, se a tabela sabe a cidade, mesma cidade;
+      - posto do histórico de abastecimentos fora da tabela: só se o nome aparece numa linha só (com dois postos
+        de mesmo nome no mapa não dá para saber qual é o nosso).
+    """
+    chave = lambda nome: apelidos.get(normalizar(nome), normalizar(nome))
+    tabela = {normalizar(p["nome"]): (UF_DA_REGIAO.get(r["sigla"], ""), mesma_cidade(p.get("cidade"))) for r in base["regioes"] for p in r["postos"]}
+    historico = {chave(n) for n in nomes_historico} - tabela.keys()
+    vezes = Counter(chave(t["nome"]) for t in linhas)
+    ficam = []
+    for t in linhas:
+        k = chave(t["nome"])
+        if k in tabela:
+            uf, cidade = tabela[k]
+            if (not uf or t["uf"] == uf) and (not cidade or mesma_cidade(t["cidade"]) == cidade):
+                ficam.append(t)
+        elif k in historico and vezes[k] == 1:
+            ficam.append(t)
+    return ficam
+
+
+def nomes_do_historico() -> set[str]:
+    """Nomes dos postos onde a frota já abasteceu (public/data/abastecimentos.json)."""
+    arq = DADOS / "abastecimentos.json"
+    return {r["estabNome"] for r in ler_json(arq)["rows"]} if arq.exists() else set()
+
+
 def processar(linhas: list[dict], data_iso: str, max_dias: int | None, gravar: bool) -> dict:
     """Aplica a leitura do mapa sobre o snapshot mais recente. Devolve o relatório (e grava, se gravar=True)."""
     hoje = date.fromisoformat(data_iso)
@@ -56,6 +94,8 @@ def processar(linhas: list[dict], data_iso: str, max_dias: int | None, gravar: b
     base = ler_json(DADOS / "precos" / f"{bases[-1]}.json")
     apelidos = ler_json(ARQ_APELIDOS) if ARQ_APELIDOS.exists() else {}
 
+    todas = len(linhas)
+    linhas = so_os_nossos(linhas, base, apelidos, nomes_do_historico())
     snap, rel = sobrepor(base, linhas, hoje, max_dias, apelidos)
     snap["atualizadoEm"] = data_iso
     snap["origem"] = "mapa"
@@ -64,6 +104,7 @@ def processar(linhas: list[dict], data_iso: str, max_dias: int | None, gravar: b
         key=lambda x: -x[1],
     )
     rel["lidos"] = len(linhas)
+    rel["descartados"] = todas - len(linhas)
     rel["base"] = bases[-1]
     rel["implausiveis"] = sum(1 for t in linhas if motivo_descarte(t, hoje, None) == "preço fora do plausível")
     if gravar:
@@ -74,7 +115,8 @@ def processar(linhas: list[dict], data_iso: str, max_dias: int | None, gravar: b
 
 
 def imprimir(rel: dict, data_iso: str) -> None:
-    print(f"Mapa de {data_iso}: {rel['lidos']} postos lidos (base: snapshot de {rel['base']}).")
+    outros = f"; {rel['descartados']} linhas de outros postos descartadas" if rel["descartados"] else ""
+    print(f"Mapa de {data_iso}: {rel['lidos']} postos nossos lidos{outros} (base: snapshot de {rel['base']}).")
     print(f"  S-10 atualizado em {len(rel['atualizados'])} postos da tabela ({len(rel['mudaram'])} com preço diferente do que o site tinha).")
     if rel["velhos"]:
         print(f"  Ignorados por preço velho ou inválido ({len(rel['velhos'])}): " + "; ".join(f"{n} ({m})" for n, m in rel["velhos"]))

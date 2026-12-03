@@ -31,12 +31,20 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf8", errors="replace")
 
 
+def identidade(repo: Path) -> list[str]:
+    """Se o Git desta pasta não tem user.name/user.email, usa os do último commit (quem já publica no repositório)."""
+    if git(repo, "config", "user.name").stdout.strip() and git(repo, "config", "user.email").stdout.strip():
+        return []
+    nome, _, email = git(repo, "log", "-1", "--format=%an%n%ae").stdout.strip().partition("\n")
+    return ["-c", f"user.name={nome}", "-c", f"user.email={email}"] if nome and email else []
+
+
 def publicar(repo: Path, ramo: str, mensagem: str) -> tuple[bool, str]:
     """Commita o que mudou em public/data/precos e envia. Devolve (publicou, detalhe)."""
     git(repo, "add", DADOS)
     if not git(repo, "status", "--porcelain", DADOS).stdout.strip():
         return False, "nada a publicar"
-    r = git(repo, "commit", "-q", "-m", mensagem)
+    r = git(repo, *identidade(repo), "commit", "-q", "-m", mensagem)
     if r.returncode:
         return False, f"commit falhou: {(r.stderr or r.stdout).strip()}"
     r = git(repo, "push", "origin", ramo)

@@ -471,26 +471,74 @@ class MapaS10(unittest.TestCase):
                 pp.DADOS = antigo
 
 
+class MapaSoOsNossos(unittest.TestCase):
+    """O mapa pode listar todos os postos das nossas cidades; só ficam as linhas dos nossos."""
+
+    BASE = {"regioes": [
+        {"sigla": "TO", "postos": [{"nome": "Talisma", "cidade": "Talismã"}]},
+        {"sigla": "BA-N", "postos": [{"nome": "Salvador", "cidade": "Salvador"}, {"nome": "Itabuna", "cidade": "Itabuna"}]},
+        {"sigla": "MG-C", "postos": [{"nome": "Cherokee", "cidade": "Gov. Valadares"}]},
+    ]}
+    ARQUIVO = "\n".join([
+        "BA SAO GONCALO DOS CAMPOS;Posto Talisma;7,79;27/11/2026 09:17",
+        "TO TALISMA;Posto Talisma;6,38;27/11/2026 11:04",
+        "BA SALVADOR;Posto Salvador 324;6,56;27/11/2026 15:16",
+        "BA ITATIM;Posto Itabuna;6,10;27/11/2026 10:25",
+        "MG GOVERNADOR VALADARES;Posto Cherokee Rede Hg;6,78;01/12/2026 08:00",
+        "MG GOVERNADOR VALADARES;Posto Qualquer;6,50;01/12/2026 08:00",
+        "MG TEOFILO OTONI;Posto Boiadeiro Iii;7,89;21/09/2026 09:49",
+        "BA ITATIM;Posto Prata;6,40;01/12/2026 08:00",
+        "MG CURVELO;Posto Prata;6,90;01/12/2026 08:00",
+    ])
+
+    def filtrar(self):
+        historico = {"Posto Boiadeiro III", "Posto Prata", "Posto Salvador 324"}
+        return [(t["uf"], t["cidade"], t["nome"]) for t in mapa.so_os_nossos(mapa.ler_linhas(self.ARQUIVO), self.BASE, {"SALVADOR 324": "SALVADOR"}, historico)]
+
+    def test_fica_so_com_os_nossos(self):
+        self.assertEqual(self.filtrar(), [
+            ("TO", "TALISMA", "Posto Talisma"),
+            ("BA", "SALVADOR", "Posto Salvador 324"),
+            ("MG", "GOVERNADOR VALADARES", "Posto Cherokee Rede Hg"),
+            ("MG", "TEOFILO OTONI", "Posto Boiadeiro Iii"),
+        ])
+
+    def test_mesmo_nome_em_outra_cidade_nao_e_o_nosso(self):
+        self.assertNotIn(("BA", "ITATIM", "Posto Itabuna"), self.filtrar())
+
+    def test_posto_do_historico_com_nome_repetido_no_mapa_fica_de_fora(self):
+        self.assertFalse([x for x in self.filtrar() if x[2] == "Posto Prata"])
+
+    def test_cidade_abreviada_na_tabela(self):
+        self.assertEqual(mapa.mesma_cidade("Gov. Valadares"), mapa.mesma_cidade("GOVERNADOR VALADARES"))
+        self.assertEqual(mapa.mesma_cidade("Talismã"), "TALISMA")
+
+
 class RoboMapa(unittest.TestCase):
-    def rel(self, atualizados=45, velhos=2, sem_linha=1, implausiveis=0):
-        return {"atualizados": ["p"] * atualizados, "velhos": [("p", "x")] * velhos, "sem_linha": ["p"] * sem_linha, "implausiveis": implausiveis}
+    def rel(self, lidos=49, atualizados=45, velhos=2, sem_linha=1, implausiveis=0):
+        return {"lidos": lidos, "atualizados": ["p"] * atualizados, "velhos": [("p", "x")] * velhos, "sem_linha": ["p"] * sem_linha, "implausiveis": implausiveis}
 
     def test_leitura_normal_pode_publicar(self):
-        self.assertEqual(robo.conferir(self.rel(), 49), [])
+        self.assertEqual(robo.conferir(self.rel()), [])
 
     def test_leitura_curta_demais_nao_publica(self):
-        self.assertIn("só 12 postos", robo.conferir(self.rel(), 12)[0])
+        self.assertIn("só 12 dos nossos postos", robo.conferir(self.rel(lidos=12))[0])
 
     def test_poucos_postos_da_tabela_atualizados_nao_publica(self):
-        problemas = robo.conferir(self.rel(atualizados=20, velhos=10, sem_linha=18), 80)
+        problemas = robo.conferir(self.rel(lidos=80, atualizados=20, velhos=10, sem_linha=18))
         self.assertEqual(len(problemas), 1)
         self.assertIn("20 de 48", problemas[0])
 
     def test_muitos_precos_implausiveis_nao_publica(self):
-        self.assertIn("fora do plausível", robo.conferir(self.rel(implausiveis=4), 49)[0])
+        self.assertIn("fora do plausível", robo.conferir(self.rel(implausiveis=4))[0])
 
     def test_varios_problemas_vem_juntos(self):
-        self.assertEqual(len(robo.conferir(self.rel(atualizados=5, implausiveis=9), 10)), 3)
+        self.assertEqual(len(robo.conferir(self.rel(lidos=10, atualizados=5, implausiveis=9))), 3)
+
+    def test_login_feito_quando_alguma_aba_esta_dentro_do_sou_log(self):
+        self.assertTrue(robo.na_plataforma(["https://plataforma.ticketlog.com.br/home"]))
+        self.assertFalse(robo.na_plataforma(["https://plataforma.ticketlog.com.br/login-callback?code=x"]))
+        self.assertFalse(robo.na_plataforma(["https://sso.sa.edenred.io/login", "about:blank"]))
 
 
 class Publicar(unittest.TestCase):
@@ -533,6 +581,19 @@ class Publicar(unittest.TestCase):
         self.assertIn("Preços de teste", log)
         arquivos = self.run("git", "show", "--name-only", "--format=", "main", cwd=self.origem).stdout.split()
         self.assertEqual(arquivos, ["public/data/precos/b.json"])
+
+    def test_sem_identidade_no_git_usa_a_do_ultimo_commit(self):
+        import os
+        from unittest import mock
+
+        self.run("git", "config", "--unset", "user.name", cwd=self.clone)
+        self.run("git", "config", "--unset", "user.email", cwd=self.clone)
+        (self.clone / "public/data/precos/b.json").write_text("{}")
+        sem_global = {"GIT_CONFIG_GLOBAL": os.path.join(self.tmp.name, "nao-existe"), "GIT_CONFIG_NOSYSTEM": "1"}
+        with mock.patch.dict(os.environ, sem_global):
+            publicou, detalhe = pub.publicar(self.clone, "main", "Sem identidade")
+        self.assertTrue(publicou, detalhe)
+        self.assertEqual(self.run("git", "log", "-1", "--format=%an <%ae>", "main", cwd=self.origem).stdout.strip(), "Teste <teste@example.com>")
 
 
 if __name__ == "__main__":
