@@ -146,7 +146,7 @@ export function TabelaPage() {
 
   return (
     <>
-      <PageHead titulo="Tabela S-10">
+      <PageHead titulo="Gerar Relatórios">
         Por estado e BR, na ordem do km da rodovia; o mais barato de cada BR fica em verde. Cada posto mostra o preço mais recente: o do mapa “Onde
         comprar” da Ticketlog ou o do último abastecimento da frota, o que for mais novo. A imagem baixada sai sem a coluna “Preço de”; a planilha
         traz tudo, com filtros e gráficos.

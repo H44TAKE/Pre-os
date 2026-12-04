@@ -38,7 +38,7 @@ export function Layout() {
             </NavLink>
             <NavLink to="/historico">Histórico</NavLink>
             <NavLink to="/comparar">Comparar postos</NavLink>
-            <NavLink to="/tabela">Tabela S-10</NavLink>
+            <NavLink to="/tabela">Gerar Relatórios</NavLink>
           </nav>
 
           <div className="topbar-meta">
