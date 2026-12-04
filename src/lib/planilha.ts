@@ -2,13 +2,17 @@
  * Planilha do Excel (.xlsx) da Tabela S-10, com o mesmo conteúdo da página:
  *  - aba "Tabela S-10": todos os postos (estado, BR, km...), em tabela do Excel com filtro em todas as colunas, cores
  *    no preço e, ao lado, um gráfico do preço por posto que acompanha o filtro (o Excel só desenha as linhas visíveis);
- *  - aba "Resumo": menor, média e maior preço por estado e por BR, com gráficos.
+ *  - aba "Resumo": menor, média e maior preço por estado e por BR, com gráficos;
+ *  - aba "Média por posto": o preço médio pago em cada posto nos abastecimentos de S-10 da frota (a mesma média do
+ *    site), com menor, maior, quantos abastecimentos e o preço atual ao lado, e um gráfico que acompanha o filtro.
  *
  * Um .xlsx é um zip de arquivos XML. Ele é montado aqui à mão porque as bibliotecas de planilha que rodam no
  * navegador não fazem gráficos.
  */
 import { strToU8, zipSync } from "fflate";
-import { diasEntre, type FontePreco, type Tabela } from "./tabela";
+import { buildAgg } from "./aggregate";
+import { diasEntre, SERVICO_S10, type FontePreco, type Tabela } from "./tabela";
+import type { Abastecimento } from "./types";
 
 export const NOME_FONTE: Record<FontePreco, string> = {
   mapa: "Mapa Ticketlog",
@@ -110,6 +114,71 @@ export function resumos(linhas: LinhaPlanilha[]): { porEstado: ResumoGrupo[]; po
   return { porEstado, porBR };
 }
 
+export interface MediaPosto {
+  estado: string;
+  uf: string;
+  br: string;
+  km: number | null;
+  posto: string;
+  cidade: string;
+  /** média simples dos preços pagos (a mesma do site: Histórico e Comparar) */
+  media: number;
+  menor: number;
+  maior: number;
+  abastecimentos: number;
+  litros: number | null;
+  primeiro: string;
+  ultimo: string;
+  /** o preço da aba "Tabela S-10" */
+  atual: number;
+  /** atual menos a média: negativo = hoje está mais barato que a média */
+  diferenca: number;
+}
+
+export interface MediasPorPosto {
+  medias: MediaPosto[];
+  /** postos da tabela sem nenhum abastecimento de S-10 no histórico */
+  semHistorico: string[];
+  /** período do histórico de S-10 (AAAA-MM-DD) */
+  de: string | null;
+  ate: string | null;
+}
+
+/** Preço médio pago em cada posto da tabela, nos abastecimentos de Diesel S-10 Comum da frota; mesma ordem da página. */
+export function mediasPorPosto(tabela: Tabela, rows: Abastecimento[]): MediasPorPosto {
+  const agg = new Map(buildAgg(rows, SERVICO_S10).map((a) => [a.key, a] as const));
+  const datas = rows.filter((r) => r.servico === SERVICO_S10 && r.valor > 0).map((r) => r.dataISO).sort();
+  const medias: MediaPosto[] = [];
+  const semHistorico: string[] = [];
+  for (const e of tabela.estados)
+    for (const l of e.grupos.flatMap((g) => g.linhas)) {
+      const a = l.posto.histKey ? agg.get(l.posto.histKey) : undefined;
+      if (!a) {
+        semHistorico.push(l.posto.nome);
+        continue;
+      }
+      const litros = a.records.reduce((s, r) => s + (r.quantidade ?? 0), 0);
+      medias.push({
+        estado: e.nome,
+        uf: e.sigla,
+        br: l.br ?? SEM_BR,
+        km: l.km,
+        posto: l.posto.nome,
+        cidade: l.posto.cidade ?? "",
+        media: Math.round(a.avg * 1000) / 1000,
+        menor: a.min,
+        maior: a.max,
+        abastecimentos: a.count,
+        litros: litros > 0 ? Math.round(litros * 100) / 100 : null,
+        primeiro: a.records[0].dataISO,
+        ultimo: a.records[a.records.length - 1].dataISO,
+        atual: l.s10,
+        diferenca: Math.round((l.s10 - a.avg) * 1000) / 1000,
+      });
+    }
+  return { medias, semHistorico: semHistorico.sort((x, y) => x.localeCompare(y, "pt-BR")), de: datas[0] ?? null, ate: datas[datas.length - 1] ?? null };
+}
+
 // ---------------------------------------------------------------- XML
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -139,6 +208,7 @@ const E_TITULO = 3;
 const E_NOTA = 4;
 const E_CABECALHO = 5;
 const E_SUBTITULO = 6;
+const E_INTEIRO = 7;
 
 type Valor = string | number | null | { data: string };
 
@@ -317,15 +387,16 @@ const ESTILOS =
   `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
   `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-  `<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+  `<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
   `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
   `<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
   `<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
   `<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
   `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>` +
-  `<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>` +
+  `<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+  `<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>` +
   `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
-  `<dxfs count="1"><dxf><font><b/><color rgb="FFD9730D"/></font></dxf></dxfs>` +
+  `<dxfs count="2"><dxf><font><b/><color rgb="FFD9730D"/></font></dxf><dxf><font><b/><color rgb="FF15803D"/></font></dxf></dxfs>` +
   `<tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>`;
 
 const COLUNAS_TABELA = [
@@ -347,8 +418,25 @@ const COLUNAS_TABELA = [
 const COLUNAS_ESTADO = ["Estado", "Postos", "Menor (R$)", "Média (R$)", "Maior (R$)", "Mais barato"];
 // as duas tabelas do resumo com as mesmas colunas (Estado e BR no fim da tabela por BR, para filtrar)
 const COLUNAS_BR = ["Trecho", "Postos", "Menor (R$)", "Média (R$)", "Maior (R$)", "Mais barato", "Estado", "BR"];
+const COLUNAS_MEDIA = [
+  "Estado",
+  "BR",
+  "KM",
+  "Posto",
+  "Cidade",
+  "Preço médio pago (R$)",
+  "Menor pago (R$)",
+  "Maior pago (R$)",
+  "Abastecimentos",
+  "Litros",
+  "Primeiro",
+  "Último",
+  "Preço atual (R$)",
+  "Atual menos a média (R$)",
+];
 const ABA_TABELA = "Tabela S-10";
 const ABA_RESUMO = "Resumo";
+const ABA_MEDIA = "Média por posto";
 const VERDE = "17A34A";
 const AZUL = "2F6FB5";
 const LARANJA = "E07B24";
@@ -357,13 +445,15 @@ const ref = (aba: string, col: number, l1: number, l2 = l1) => `'${aba}'!$${colu
 /** Eixo dos gráficos começa um pouco abaixo do menor preço (de 20 em 20 centavos), para as diferenças aparecerem. */
 const piso = (menor: number) => Math.max(0, Math.floor((menor - 0.2) * 5) / 5);
 
+const fmtData = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
 function fmtDataHora(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** Monta o arquivo .xlsx (bytes). */
-export function montarPlanilha(tabela: Tabela, agora = new Date()): Uint8Array {
+export function montarPlanilha(tabela: Tabela, abastecimentos: Abastecimento[], agora = new Date()): Uint8Array {
   const linhas = linhasDaPlanilha(tabela);
   const { porEstado, porBR } = resumos(linhas);
   const [d, m, a] = [tabela.referencia.slice(8, 10), tabela.referencia.slice(5, 7), tabela.referencia.slice(0, 4)];
@@ -437,6 +527,50 @@ export function montarPlanilha(tabela: Tabela, agora = new Date()): Uint8Array {
   const ancora2: Ancora = { col1: COLUNAS_BR.length + 1, lin1: 3, col2: COLUNAS_BR.length + 13, lin2: 21 };
   const ancora3: Ancora = { col1: COLUNAS_BR.length + 1, lin1: 22, col2: COLUNAS_BR.length + 13, lin2: 22 + Math.max(porBR.length * 2 + 4, 18) };
 
+  // ---- aba 3: preço médio pago em cada posto (histórico de abastecimentos)
+  const { medias, semHistorico, de, ate } = mediasPorPosto(tabela, abastecimentos);
+  const t4: DefTabela = { id: 4, nome: "MediaPorPosto", colunas: COLUNAS_MEDIA, linha: 5, linhas: medias.length };
+  const prim4 = t4.linha + 1;
+  const ult4 = t4.linha + Math.max(medias.length, 1);
+  const periodo = de && ate ? `de ${fmtData(de)} a ${fmtData(ate)}` : "do histórico";
+  const aba3 = [
+    linha(1, ["Preço médio pago por posto · Diesel S-10"], [E_TITULO], ' ht="24" customHeight="1"'),
+    linha(2, [`Média dos abastecimentos de Diesel S-10 Comum da frota ${periodo} (a mesma conta do site). Preço atual = o da aba “${ABA_TABELA}”.`], [E_NOTA]),
+    linha(3, ["Use as setas do cabeçalho para filtrar ou ordenar; o gráfico ao lado acompanha o filtro. Atual menos a média: verde = hoje está mais barato que a média; laranja = mais caro."], [E_NOTA]),
+    ...(semHistorico.length ? [linha(4, [`Sem abastecimento de S-10 no período (fora desta aba): ${semHistorico.join(", ")}.`], [E_NOTA])] : []),
+    linha(t4.linha, COLUNAS_MEDIA, COLUNAS_MEDIA.map(() => E_CABECALHO), ' ht="46" customHeight="1"'),
+    ...medias.map((r, i) =>
+      linha(
+        prim4 + i,
+        [r.estado, r.br, r.km, r.posto, r.cidade, r.media, r.menor, r.maior, r.abastecimentos, r.litros, { data: r.primeiro }, { data: r.ultimo }, r.atual, r.diferenca],
+        [0, 0, 0, 0, 0, E_MOEDA, E_MOEDA, E_MOEDA, 0, E_INTEIRO, 0, 0, E_MOEDA, E_MOEDA],
+      ),
+    ),
+  ];
+  const formatacao3 =
+    `<conditionalFormatting sqref="F${prim4}:F${ult4}"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/>` +
+    `<color rgb="FF63BE7B"/><color rgb="FFFFEB84"/><color rgb="FFF8696B"/></colorScale></cfRule></conditionalFormatting>` +
+    `<conditionalFormatting sqref="N${prim4}:N${ult4}"><cfRule type="cellIs" dxfId="1" priority="2" operator="lessThan"><formula>0</formula></cfRule>` +
+    `<cfRule type="cellIs" dxfId="0" priority="3" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting>`;
+  const g4: DefGrafico = {
+    titulo: `Preço médio pago por posto, ${periodo} (acompanha o filtro)`,
+    deitado: true,
+    minimo: piso(medias.length ? Math.min(...medias.map((r) => r.media)) : menorGeral),
+    rotulos: true,
+    series: [
+      {
+        nome: COLUNAS_MEDIA[5],
+        refNome: ref(ABA_MEDIA, 5, t4.linha),
+        refCategorias: ref(ABA_MEDIA, 3, prim4, ult4),
+        categorias: medias.map((r) => r.posto),
+        refValores: ref(ABA_MEDIA, 5, prim4, ult4),
+        valores: medias.map((r) => r.media),
+        cor: AZUL,
+      },
+    ],
+  };
+  const ancora4: Ancora = { col1: COLUNAS_MEDIA.length + 1, lin1: t4.linha - 1, col2: COLUNAS_MEDIA.length + 11, lin2: t4.linha + Math.max(medias.length + 2, 18) };
+
   const TIPO = "application/vnd.openxmlformats-officedocument";
   const arquivos: Record<string, string> = {
     "[Content_Types].xml":
@@ -445,10 +579,10 @@ export function montarPlanilha(tabela: Tabela, agora = new Date()): Uint8Array {
       `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
       `<Override PartName="/xl/workbook.xml" ContentType="${TIPO}.spreadsheetml.sheet.main+xml"/>` +
       `<Override PartName="/xl/styles.xml" ContentType="${TIPO}.spreadsheetml.styles+xml"/>` +
-      [1, 2].map((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${TIPO}.spreadsheetml.worksheet+xml"/>`).join("") +
-      [1, 2, 3].map((n) => `<Override PartName="/xl/tables/table${n}.xml" ContentType="${TIPO}.spreadsheetml.table+xml"/>`).join("") +
-      [1, 2].map((n) => `<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="${TIPO}.drawing+xml"/>`).join("") +
-      [1, 2, 3].map((n) => `<Override PartName="/xl/charts/chart${n}.xml" ContentType="${TIPO}.drawingml.chart+xml"/>`).join("") +
+      [1, 2, 3].map((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${TIPO}.spreadsheetml.worksheet+xml"/>`).join("") +
+      [1, 2, 3, 4].map((n) => `<Override PartName="/xl/tables/table${n}.xml" ContentType="${TIPO}.spreadsheetml.table+xml"/>`).join("") +
+      [1, 2, 3].map((n) => `<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="${TIPO}.drawing+xml"/>`).join("") +
+      [1, 2, 3, 4].map((n) => `<Override PartName="/xl/charts/chart${n}.xml" ContentType="${TIPO}.drawingml.chart+xml"/>`).join("") +
       `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>` +
       `<Override PartName="/docProps/app.xml" ContentType="${TIPO}.extended-properties+xml"/></Types>`,
     "_rels/.rels": rels([
@@ -465,10 +599,11 @@ export function montarPlanilha(tabela: Tabela, agora = new Date()): Uint8Array {
     "xl/workbook.xml":
       CAB +
       `<workbook xmlns="${NS}" xmlns:r="${NS_R}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>` +
-      `<sheet name="${ABA_TABELA}" sheetId="1" r:id="rId1"/><sheet name="${ABA_RESUMO}" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+      `<sheet name="${ABA_TABELA}" sheetId="1" r:id="rId1"/><sheet name="${ABA_RESUMO}" sheetId="2" r:id="rId2"/><sheet name="${ABA_MEDIA}" sheetId="3" r:id="rId3"/></sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": rels([
       [`${REL}/worksheet`, "worksheets/sheet1.xml"],
       [`${REL}/worksheet`, "worksheets/sheet2.xml"],
+      [`${REL}/worksheet`, "worksheets/sheet3.xml"],
       [`${REL}/styles`, "styles.xml"],
     ]),
     "xl/styles.xml": ESTILOS,
@@ -483,9 +618,15 @@ export function montarPlanilha(tabela: Tabela, agora = new Date()): Uint8Array {
       [`${REL}/table`, "../tables/table2.xml"],
       [`${REL}/table`, "../tables/table3.xml"],
     ]),
+    "xl/worksheets/sheet3.xml": xmlAba({ larguras: [16, 9, 8, 26, 24, 13, 11, 11, 13, 10, 11, 11, 11, 13], linhas: aba3, congelar: t4.linha, formatacao: formatacao3, tabelas: 1 }),
+    "xl/worksheets/_rels/sheet3.xml.rels": rels([
+      [`${REL}/drawing`, "../drawings/drawing3.xml"],
+      [`${REL}/table`, "../tables/table4.xml"],
+    ]),
     "xl/tables/table1.xml": xmlTabela(t1, "TableStyleMedium7"),
     "xl/tables/table2.xml": xmlTabela(t2, "TableStyleMedium7"),
     "xl/tables/table3.xml": xmlTabela(t3, "TableStyleMedium7"),
+    "xl/tables/table4.xml": xmlTabela(t4, "TableStyleMedium2"),
     "xl/drawings/drawing1.xml": xmlDesenho([ancora1]),
     "xl/drawings/_rels/drawing1.xml.rels": rels([[`${REL}/chart`, "../charts/chart1.xml"]]),
     "xl/drawings/drawing2.xml": xmlDesenho([ancora2, ancora3]),
@@ -496,6 +637,9 @@ export function montarPlanilha(tabela: Tabela, agora = new Date()): Uint8Array {
     "xl/charts/chart1.xml": xmlGrafico(g1),
     "xl/charts/chart2.xml": xmlGrafico(g2),
     "xl/charts/chart3.xml": xmlGrafico(g3),
+    "xl/drawings/drawing3.xml": xmlDesenho([ancora4]),
+    "xl/drawings/_rels/drawing3.xml.rels": rels([[`${REL}/chart`, "../charts/chart4.xml"]]),
+    "xl/charts/chart4.xml": xmlGrafico(g4),
   };
   return zipSync(Object.fromEntries(Object.entries(arquivos).map(([nome, xml]) => [nome, strToU8(xml)])), { level: 6 });
 }

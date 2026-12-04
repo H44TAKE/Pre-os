@@ -108,7 +108,7 @@ export function TabelaPage() {
     setGerandoPlanilha(true);
     try {
       const { montarPlanilha } = await import("../lib/planilha");
-      const blob = new Blob([montarPlanilha(tabela) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const blob = new Blob([montarPlanilha(tabela, abastecimentos.rows) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
