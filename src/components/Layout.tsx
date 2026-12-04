@@ -28,7 +28,7 @@ export function Layout() {
             </span>
             <span className="marca-texto">
               <strong>Painel de Preços</strong>
-              <span>Diesel S-500 · S-10</span>
+              <span>Diesel S-10</span>
             </span>
           </NavLink>
 

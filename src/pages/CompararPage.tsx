@@ -65,10 +65,6 @@ function Lado({ lado, posto, agg }: { lado: "A" | "B"; posto: Posto; agg: AggPos
         <>
           <div className="cmp-precos">
             <div>
-              <div className="stat-rotulo">S-500</div>
-              <div className="preco-grande num">{posto.s500 === null ? "—" : fmtBRL(posto.s500)}</div>
-            </div>
-            <div>
               <div className="stat-rotulo">S-10</div>
               <div className="preco-grande preco-s10 num">{posto.s10 === null ? "—" : fmtBRL(posto.s10)}</div>
             </div>
@@ -165,7 +161,6 @@ export function CompararPage() {
           </div>
           <section className="cmp-resumo" aria-label="Resumo da comparação">
             <h2>Comparação</h2>
-            <Diferenca rotulo="Preço S-500" a={pA.s500} b={pB.s500} fmt={fmtBRL} menorEMelhor vence="mais barato" />
             <Diferenca rotulo="Preço S-10" a={pA.s10} b={pB.s10} fmt={fmtBRL} menorEMelhor vence="mais barato" />
             {aA && aB && (
               <>

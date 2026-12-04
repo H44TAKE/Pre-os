@@ -106,7 +106,6 @@ function Linha({ p, mostrarRegiao, melhor, comVariacao, marcarFonte }: { p: Post
       <td className="col-bandeira">
         <BandeiraTag bandeira={p.bandeira} />
       </td>
-      <td className="col-preco num">{p.s500 === null ? <span className="muted">—</span> : fmtNum(p.s500)}</td>
       <td className="col-preco col-s10 num">
         {p.s10 === null ? <span className="muted">—</span> : fmtNum(p.s10)}
         {marcarFonte && p.s10 !== null && p.s10Fonte !== "ticketlog" && <FonteTabela />}
@@ -217,7 +216,6 @@ export function PrecosPage() {
                 <th scope="col">Posto</th>
                 <th scope="col" className="col-rodovia">Rodovia</th>
                 <th scope="col">Bandeira</th>
-                <th scope="col" className="col-preco">S-500</th>
                 <th scope="col" className="col-preco">S-10</th>
                 {comVariacao && <th scope="col" className="col-delta" title="Variação do S-10 desde a atualização anterior">Var. S-10</th>}
               </tr>
@@ -230,7 +228,7 @@ export function PrecosPage() {
                     return (
                       <Fragment key={r.sigla}>
                         <tr className="grupo">
-                          <th colSpan={comVariacao ? 6 : 5} scope="colgroup">
+                          <th colSpan={comVariacao ? 5 : 4} scope="colgroup">
                             {r.nome} <span className="muted">· {plural(doGrupo.length, "posto", "postos")}</span>
                           </th>
                         </tr>

@@ -110,10 +110,6 @@ export function PostoDrawer({ posto, onClose }: { posto: Posto | null; onClose: 
             <section className="drawer-precos" aria-label="Preço atual">
               <div className="drawer-precos-linha">
                 <div>
-                  <div className="stat-rotulo">S-500</div>
-                  <div className="preco-grande num">{posto.s500 === null ? "—" : fmtBRL(posto.s500)}</div>
-                </div>
-                <div>
                   <div className="stat-rotulo">S-10</div>
                   <div className="preco-grande preco-s10 num">{posto.s10 === null ? "—" : fmtBRL(posto.s10)}</div>
                 </div>

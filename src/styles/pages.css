@@ -604,8 +604,8 @@
   }
   .tabela-precos tr.linha-posto {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    grid-template-areas: "posto s500 s10" "band rod delta";
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "posto s10" "band rod";
     gap: 2px 12px;
     padding: 10px 14px;
     border-bottom: 1px solid var(--linha);
@@ -622,11 +622,7 @@
   }
   .tabela-precos .col-rodovia {
     grid-area: rod;
-    grid-column: 2 / 4;
     text-align: right;
-  }
-  .tabela-precos .col-preco:not(.col-s10) {
-    grid-area: s500;
   }
   .tabela-precos .col-s10 {
     grid-area: s10;

@@ -1,17 +1,19 @@
 # Painel de Preços · Rede HG
 
-Painel interno da Rede HG / Transportadora Turbo para consultar o preço do diesel (S-500 e S-10) nos postos credenciados, acompanhar o histórico de abastecimentos da frota e comparar postos.
+Painel interno da Rede HG / Transportadora Turbo para consultar o preço do diesel S-10 nos postos credenciados, acompanhar o histórico de abastecimentos da frota e comparar postos.
 
 Site estático: React + Vite + TypeScript. Os dados ficam em arquivos JSON versionados e são atualizados por scripts Python.
 
 ## Telas
+
+O site mostra só o diesel S-10. Os importadores ainda guardam o S-500 nos arquivos de preço (`public/data/precos/`), mas ele não aparece em nenhuma página.
 
 | Rota | O que faz |
 | --- | --- |
 | `/` Preços atuais | Resumo (menor/maior S-10, média por região, 5 mais baratos), busca, filtro por região e bandeira, ordenação, variação do S-10 contra a atualização anterior. Clicar num posto abre o painel lateral com preços, estatísticas, gráfico e abastecimentos. |
 | `/historico` | Produto e período; resumo (abastecimentos, quantidade, gasto total, preço médio ponderado); gráfico com a média da rede e a faixa de menor/maior preço do dia, mais até 6 postos destacados; tabela de postos ordenável (preço médio, menor, maior, último, variação no período, tendência) com chave para ocultar o posto (a escolha fica salva no navegador); tabela diária estabelecimento × data. |
 | `/comparar` | Dois postos lado a lado: preços, bandeira, histórico e diferenças. Inclui postos que só aparecem no histórico ("fora da tabela de preços"). |
-| `/tabela` Tabela S-10 | Cartaz para os caminhoneiros: por estado e, dentro do estado, por BR, na ordem do km da rodovia, só com o preço do S-10 (sem S-500); o mais barato de cada BR fica em verde, com a etiqueta "mais barato". O botão "Baixar imagem" gera o PNG (sempre no formato largo, mesmo no celular); a imagem sai sem a coluna "Preço de", que só aparece na página. O botão "Baixar planilha (Excel)" gera um .xlsx (código em `src/lib/planilha.ts`) com a aba "Tabela S-10" (todos os postos em tabela do Excel, com filtro em todas as colunas, e um gráfico do preço por posto que acompanha o filtro) e a aba "Resumo" (menor, média e maior por estado e por BR, com gráficos). Regras abaixo. |
+| `/tabela` Tabela S-10 | Cartaz para os caminhoneiros: por estado e, dentro do estado, por BR, na ordem do km da rodovia, com o preço do S-10; o mais barato de cada BR fica em verde, com a etiqueta "mais barato". O botão "Baixar imagem" gera o PNG (sempre no formato largo, mesmo no celular); a imagem sai sem a coluna "Preço de", que só aparece na página. O botão "Baixar planilha (Excel)" gera um .xlsx (código em `src/lib/planilha.ts`) com a aba "Tabela S-10" (todos os postos em tabela do Excel, com filtro em todas as colunas, e um gráfico do preço por posto que acompanha o filtro) e a aba "Resumo" (menor, média e maior por estado e por BR, com gráficos). Regras abaixo. |
 
 ### Como a Tabela S-10 escolhe o preço
 
