@@ -285,6 +285,25 @@ def aguardar(janela: Janela, pagina, condicao_js: str, timeout_s: float, oque: s
         janela.atualizar()
 
 
+def clicar_bairro(mapa, janela: Janela, tentativas: int = 2) -> None:
+    """Abre o painel de busca por bairro.
+
+    Às vezes o botão aparece mas o Playwright não o considera "parado" a tempo (janela coberta, mapa ainda
+    carregando). Aí o robô traz a aba para a frente, tenta de novo e, por último, dispara o clique direto no botão.
+    """
+    botao = mapa.get_by_text("Bairro", exact=True).locator("visible=true").first
+    for n in range(1, tentativas + 1):
+        try:
+            mapa.bring_to_front()
+            botao.click(timeout=15000)
+            return
+        except Exception:
+            log(f'  O clique em "Bairro" não foi (tentativa {n} de {tentativas}).')
+            janela.esperar(3)
+    log('  Clicando em "Bairro" direto na página.')
+    botao.dispatch_event("click", timeout=15000)
+
+
 def abrir_mapa(ctx, sou, janela: Janela):
     """Clica em "Pesquisar Postos", espera o mapa ficar pronto e faz uma busca, como a pessoa faria à mão."""
     log("Abrindo o mapa.")
@@ -294,7 +313,7 @@ def abrir_mapa(ctx, sou, janela: Janela):
     aguardar(janela, mapa, "() => typeof clickBuscarBairro === 'function' && !!document.querySelector('#ufBairro')", 90, "o mapa abrir")
     aguardar(janela, mapa, "() => document.body.innerText.includes('REDE HG TRANSPORTADORA')", 30, "o mapa mostrar a REDE HG")
     aguardar(janela, mapa, "() => typeof map !== 'undefined' && !!map.getBounds && !!map.getBounds()", 90, "o mapa do Google carregar")
-    mapa.get_by_text("Bairro", exact=True).locator("visible=true").first.click(timeout=15000)  # abre o painel de busca por bairro
+    clicar_bairro(mapa, janela)
     janela.esperar(2)
     mapa.evaluate("() => { $('#ufBairro').val('MG'); $('#cidadeBairro').val('GOVERNADOR VALADARES'); $('#geom-bairro').val(''); }")
     try:

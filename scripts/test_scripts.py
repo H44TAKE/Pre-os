@@ -596,5 +596,32 @@ class Publicar(unittest.TestCase):
         self.assertEqual(self.run("git", "log", "-1", "--format=%an <%ae>", "main", cwd=self.origem).stdout.strip(), "Teste <teste@example.com>")
 
 
+class CliqueNoBairro(unittest.TestCase):
+    def preparar(self, falhas: int):
+        from unittest import mock
+
+        pagina, janela = mock.MagicMock(), mock.MagicMock()
+        botao = pagina.get_by_text.return_value.locator.return_value.first
+        botao.click.side_effect = [TimeoutError("não parou")] * falhas + [None]
+        with mock.patch.object(robo, "log"):
+            robo.clicar_bairro(pagina, janela)
+        return botao
+
+    def test_de_primeira(self):
+        botao = self.preparar(0)
+        self.assertEqual(botao.click.call_count, 1)
+        botao.dispatch_event.assert_not_called()
+
+    def test_tenta_de_novo(self):
+        botao = self.preparar(1)
+        self.assertEqual(botao.click.call_count, 2)
+        botao.dispatch_event.assert_not_called()
+
+    def test_por_ultimo_clica_direto(self):
+        botao = self.preparar(2)
+        self.assertEqual(botao.click.call_count, 2)
+        botao.dispatch_event.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
